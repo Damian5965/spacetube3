@@ -35,7 +35,7 @@ async function boot() {
   game.init(assets, { forceAutoRig: q.has('autorig') }); play.disabled = false; mainMenu();
   if (errors.length) lead.textContent = `Не удалось открыть ассеты: ${errors.join(', ')}. Загрузите их заново в разделе «Ассеты».`;
   let last = performance.now();
-  const frame = (now) => { const dt = Math.min(0.05, (now - last) / 1000); last = now; if (input.hit('Escape')) { if (game.mode === 'play') pause(); else if (game.mode === 'pause' && !up.d.open) play.click(); } if (game.mode !== 'pause') game.update(dt); input.endFrame(dt); game.render(dt); };
-  if (q.has('test')) { game.auto = false; Object.assign(window, { game, input, run, ready: 1 }); } else game.renderer.setAnimationLoop(frame);
+  const frame = (now) => { const dt = Math.min(0.05, Math.max(0, now - last) / 1000); last = now; /* первый кадр бывает датирован раньше запуска */ if (input.hit('Escape')) { if (game.mode === 'play') pause(); else if (game.mode === 'pause' && !up.d.open) play.click(); } if (game.mode !== 'pause') game.update(dt); input.endFrame(dt); game.render(dt); };
+  if (q.has('test')) { game.auto = false; Object.assign(window, { game, input, run, frame, ready: 1 }); } else game.renderer.setAnimationLoop(frame);
 }
 boot().catch((e) => { console.error(e); play.textContent = 'Ошибка запуска'; lead.textContent = `Не удалось запустить игру: ${e.message}. Проверьте, что в браузере включён WebGL 2.`; });

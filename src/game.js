@@ -182,7 +182,7 @@ export class Game {
 
     // появление врагов и их логика
     this.queue = this.queue.filter((q) => { if (this.mode !== 'play' || q.s - p.s > (q.lead ?? 72) || q.sector !== this.sector) return true; this.spawn(q.type, q.s, q.a, q.sector); return false; });
-    let threat = 0; for (const x of [...this.enemies]) if (!x.gone) { const d = Math.abs(x.s - p.s); x.group.visible = d < 150 && x.sector.group.visible; if (d < 95 && this.mode !== 'menu') x.update(dt, this); if (d < 40 && x.type !== 'pylon') threat++; }
+    let threat = 0; for (const x of [...this.enemies]) if (!x.gone) { const d = Math.abs(x.s - p.s); x.group.visible = d < 150 && x.sector.group.visible && x.pos.distanceTo(this.camera.position) > x.r + 1.4; if (d < 95 && this.mode !== 'menu') x.update(dt, this); if (d < 40 && x.type !== 'pylon') threat++; }
     this.enemies = this.enemies.filter((x) => !x.gone); this.threat = threat; if (this.mode === 'play') this.audio.music(threat > 0 || this.boss);
     this.updateShots(dt); this.updateHazards(dt, play);
     for (const k of [...this.picks]) { k.t += dt; polar(this.world.radius(k.s, k.a) - 0.9 - Math.sin(k.t * 3) * 0.12, k.a, -k.s, k.m.position); k.m.rotation.y += dt * 3; const d = k.m.position.distanceTo(p.chest); if (d < 4 && play) { k.s = damp(k.s, p.s, 6, dt); k.a += wrap(p.a - k.a) * (1 - Math.exp(-6 * dt)); } if (d < 1.4 && play) { if (k.kind) p.energy = Math.min(100, p.energy + 35); else p.hp = Math.min(100, p.hp + 25); this.audio.pickup(); this.fx.burst(k.m.position, 14, k.kind ? 0x40d8ff : 0x39ff88, 3, 0.3, 0.4); this.scene.remove(k.m); this.picks.splice(this.picks.indexOf(k), 1); } }
