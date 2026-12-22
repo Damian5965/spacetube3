@@ -1,0 +1,96 @@
+{
+  "robot": {
+    "file": "robot.glb",
+    "tris": 7222,
+    "trisSource": 7222,
+    "clips": [
+      "Robot8BottomIdle",
+      "Robot8BottomRun4"
+    ],
+    "recoveredClips": 2,
+    "skinned": false,
+    "materials": [
+      "LowerPart_Mat1",
+      "UpperPart_Mat"
+    ],
+    "credit": {
+      "name": "Robot V8.0",
+      "author": "tonygrinayde_",
+      "url": "https://sketchfab.com/3d-models/robot-v80-c8170fea481d4c7cbbf6b01d94e86099"
+    },
+    "source": "Robot_V8_0-c8170fea-textures.zip",
+    "bytes": 585204,
+    "version": "mxylwzhy"
+  },
+  "props": {
+    "file": "props.glb",
+    "tris": 19452,
+    "trisSource": 19452,
+    "clips": [],
+    "recoveredClips": 0,
+    "skinned": false,
+    "materials": [
+      "Sci-Fi Prop 10",
+      "Sci-Fi Prop 11",
+      "Sci-Fi Prop 12"
+    ],
+    "credit": {
+      "name": "Sci- Fi Props Collection One (Part Four)",
+      "author": "Md Waziullah Apu",
+      "url": "https://sketchfab.com/3d-models/sci-fi-props-collection-one-part-four-e47bde196e0f417dbbb190a1ff5ae207"
+    },
+    "source": "Sci-_Fi_Props_Collection_One_Part_Four-e47bde19-textures.zip",
+    "bytes": 1421740,
+    "version": "mxylx4n9"
+  },
+  "tube": {
+    "file": "tube.glb",
+    "tris": 69989,
+    "trisSource": 201178,
+    "clips": [],
+    "recoveredClips": 0,
+    "skinned": false,
+    "materials": [
+      "1001"
+    ],
+    "credit": {
+      "name": "Sci-fi Hallway Tube",
+      "author": "SlyEye",
+      "url": "https://sketchfab.com/3d-models/sci-fi-hallway-tube-6987b3d35d2441e4b83ed9f87fbb74ff"
+    },
+    "source": "Sci-fi_Hallway_Tube-6987b3d3-textures (1).zip",
+    "bytes": 1431504,
+    "version": "mxylx88f"
+  },
+  "station": {
+    "file": "station.glb",
+    "tris": 55992,
+    "trisSource": 55992,
+    "clips": [],
+    "recoveredClips": 0,
+    "skinned": false,
+    "materials": [
+      "lambert10SG",
+      "lambert11SG",
+      "lambert12SG",
+      "lambert13SG",
+      "lambert14SG",
+      "lambert15SG",
+      "lambert2SG",
+      "lambert3SG",
+      "lambert4SG",
+      "lambert5SG",
+      "lambert6SG",
+      "lambert8SG",
+      "lambert9SG"
+    ],
+    "credit": {
+      "name": "Space Station Modular Assets (Student Work)",
+      "author": "Josh",
+      "url": "https://sketchfab.com/3d-models/space-station-modular-assets-student-work-538f1b2403da4074ad7424f29974bae3"
+    },
+    "source": "Space_Station_Modular_Assets_Student_Work-538f1b24-textures.zip",
+    "bytes": 2798412,
+    "version": "mxylxbfg"
+  }
+}
