@@ -1,6 +1,6 @@
 // Весь звук синтезируется на лету: ни одного файла.
 export class Audio {
-  constructor() { this.vol = +(localStorage.getItem('st3.vol') ?? 0.7); this.bpm = 100; this.intensity = 0; this.theme = 'amber' }
+  constructor() { this.vol = +(localStorage.getItem('st4.vol') ?? 0.7); this.bpm = 100; this.intensity = 0; this.theme = 'amber' }
   start() {
     if (this.c) { this.c.resume(); return } try { this.c = new (window.AudioContext || window.webkitAudioContext)() } catch { return } const c = this.c
     this.out = c.createGain(); this.out.gain.value = this.vol; const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; this.out.connect(comp).connect(c.destination)
@@ -12,13 +12,19 @@ export class Audio {
     const o1 = c.createOscillator(), o2 = c.createOscillator(), dg = c.createGain(), lp = c.createBiquadFilter(); o1.type = 'sawtooth'; o1.frequency.value = 41; o2.type = 'sawtooth'; o2.frequency.value = 41.6; lp.type = 'lowpass'; lp.frequency.value = 130; dg.gain.value = 0.16; o1.connect(lp); o2.connect(lp); lp.connect(dg).connect(this.out); o1.start(); o2.start()
     this.next = c.currentTime + 0.1; this.step = 0
   }
-  setVol(v) { this.vol = v; localStorage.setItem('st3.vol', v); if (this.out) this.out.gain.setTargetAtTime(v, this.c.currentTime, 0.05) }
+  setVol(v) { this.vol = v; localStorage.setItem('st4.vol', v); if (this.out) this.out.gain.setTargetAtTime(v, this.c.currentTime, 0.05) }
   duck(p) { if (this.mus) this.mus.gain.setTargetAtTime(p ? 0.12 : 0.42, this.c.currentTime, 0.2) }
   tone(f0, f1, t, g, type = 'square', at = 0, dst) { const c = this.c; if (!c) return; const o = c.createOscillator(), a = c.createGain(), T = c.currentTime + at; o.type = type; o.frequency.setValueAtTime(f0, T); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), T + t); a.gain.setValueAtTime(0.0001, T); a.gain.linearRampToValueAtTime(g, T + 0.004); a.gain.exponentialRampToValueAtTime(0.0001, T + t); o.connect(a).connect(dst ?? this.fxg); o.start(T); o.stop(T + t + 0.02) }
   noise(t, g, f0, f1, q = 0.8, type = 'lowpass', at = 0, dst) { const c = this.c; if (!c) return; const n = c.createBufferSource(), a = c.createGain(), f = c.createBiquadFilter(), T = c.currentTime + at; n.buffer = this.nb; n.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, T); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), T + t); a.gain.setValueAtTime(g, T); a.gain.exponentialRampToValueAtTime(0.0001, T + t); n.connect(f).connect(a).connect(dst ?? this.fxg); n.start(T, Math.random()); n.stop(T + t + 0.02) }
   blaster() { const k = 0.95 + Math.random() * 0.1; this.tone(1250 * k, 170, 0.13, 0.13, 'sawtooth'); this.tone(2400 * k, 400, 0.05, 0.06); this.noise(0.05, 0.12, 6000, 1200) }
   scatter() { this.tone(520, 60, 0.3, 0.22, 'sawtooth'); this.noise(0.28, 0.4, 3800, 200); this.tone(110, 40, 0.3, 0.35, 'sine') }
   rocket() { this.noise(0.7, 0.3, 500, 2600, 1.5, 'bandpass'); this.tone(160, 60, 0.3, 0.25, 'sawtooth') }
+  arc(soft) { this.noise(0.09, soft ? 0.12 : 0.2, 7000, 2500, 3, 'bandpass'); this.tone(90 + Math.random() * 60, 60, 0.09, soft ? 0.06 : 0.14, 'sawtooth'); this.tone(2600 + Math.random() * 1600, 900, 0.05, 0.035, 'square') }
+  rail() { this.tone(3200, 90, 0.35, 0.22, 'sawtooth'); this.tone(95, 28, 0.6, 0.6, 'sine'); this.noise(0.5, 0.5, 9000, 300); this.tone(1800, 2400, 0.7, 0.03, 'triangle', 0.08) }
+  hole(big) { this.tone(48, 150, 1.6, 0.4, 'sine'); this.tone(410, 60, 1.3, 0.12, 'sawtooth'); this.noise(big ? 2.2 : 0.8, 0.28, 300, 2400, 3, 'bandpass') }
+  flame() { this.noise(0.9, 0.16, 700, 300, 0.8, 'lowpass'); this.noise(0.35, 0.09, 2600, 900, 1, 'bandpass') }
+  zap(d = 5) { const g = 0.16 / (1 + d * 0.16); this.noise(0.08, g, 8000, 3000, 3, 'bandpass'); this.tone(130, 80, 0.12, g * 0.7, 'sawtooth') }
+  spit() { this.tone(210, 640, 0.14, 0.12, 'triangle'); this.noise(0.2, 0.16, 500, 1500, 5, 'bandpass') }
   explode(k = 1) { this.noise(0.9 * k, 0.75 * Math.min(1, k), 2200, 60); this.tone(120, 26, 0.65, 0.6 * Math.min(1, k), 'sine'); this.noise(0.12, 0.35, 8000, 900) }
   hit() { this.tone(900, 500, 0.05, 0.07, 'triangle'); this.noise(0.05, 0.1, 5000, 2000, 2, 'bandpass') }
   hurt() { this.tone(260, 70, 0.25, 0.3, 'sawtooth'); this.noise(0.2, 0.3, 1800, 200) }
@@ -44,8 +50,8 @@ export class Audio {
   music(level) {
     const c = this.c; if (!c || c.state !== 'running') return; if (this.next < c.currentTime - 0.3) this.next = c.currentTime + 0.05
     while (this.next < c.currentTime + 0.12) {
-      const at = this.next - c.currentTime, s = this.step % 64, bar = Math.floor(s / 16), d = 60 / this.bpm / 4, I = this.intensity, club = this.theme === 'neon', core = this.theme === 'core'
-      const root = { amber: 45, industrial: 43, neon: 45, ice: 40, core: 41 }[this.theme], prog = { amber: [0, -4, 3, -2], industrial: [0, 0, 1, -2], neon: [0, -4, 3, -5], ice: [0, 5, -4, -2], core: [0, 1, 0, -2] }[this.theme][bar], hz = (n) => 440 * 2 ** ((n - 69) / 12), b = root + prog
+      const at = this.next - c.currentTime, s = this.step % 64, bar = Math.floor(s / 16), d = 60 / this.bpm / 4, I = this.intensity, club = this.theme === 'neon', core = ['core', 'void', 'forge'].includes(this.theme)
+      const root = { amber: 45, industrial: 43, neon: 45, ice: 40, core: 41, forge: 38, bio: 47, rift: 40, void: 36 }[this.theme], prog = { amber: [0, -4, 3, -2], industrial: [0, 0, 1, -2], neon: [0, -4, 3, -5], ice: [0, 5, -4, -2], core: [0, 1, 0, -2], forge: [0, 0, 3, 1], bio: [0, 5, -2, 3], rift: [0, -4, 1, -2], void: [0, 1, 3, -1] }[this.theme][bar], hz = (n) => 440 * 2 ** ((n - 69) / 12), b = root + prog
       if (s % 16 === 0) for (const n of [12, 15 + (prog === 3 || prog === -4 ? 1 : 0), 19]) this.pad(hz(b + n), d * 16, at)
       if (club ? s % 2 === 0 && s % 4 !== 0 : [0, 3, 6, 10, 12].includes(s % 16)) this.tone(hz(b - (s % 8 === 6 ? 0 : 12)), hz(b - 12), d * 1.7, 0.26, 'sawtooth', at, this.bassF())
       if (this.theme !== 'ice' || s % 2 === 0) { const ar = [0, 7, 12, 15, 19, 15, 12, 7][(s * (club ? 3 : 1)) % 8]; if (I > 0.25 || s % 4 === 0 || club) this.tone(hz(b + 24 + ar), hz(b + 24 + ar), d * 1.5, 0.028 + I * 0.02, 'square', at, this.mus) }

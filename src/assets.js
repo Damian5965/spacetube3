@@ -4,7 +4,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 export const A = { gltf: {}, tex: {} }
 const url = (p) => window.__PACK?.[p] ?? `${import.meta.env.BASE_URL}assets/${p}` // __PACK: ассеты внутри одного HTML (tools/pack.mjs)
 export async function loadAll(renderer, onProgress) {
-  const models = ['hero', 'robot', 'monster', 'station', 'hallway', 'club', 'props', 'spheres', 'exterior'], tex = ['metal', 'metal_n', 'ice', 'ice_n', 'floor', 'earth', 'sign']
+  const models = ['hero', 'robot', 'monster', 'station', 'hallway', 'club', 'props', 'spheres', 'exterior'], tex = ['metal', 'metal_n', 'ice', 'ice_n', 'floor', 'earth', 'sign', 'moss', 'moss_n', 'lava', 'lava_n', 'panel', 'panel_n']
   const gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), tl = new THREE.TextureLoader(); let done = 0; const total = models.length + tex.length, tick = () => onProgress(++done / total)
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy())
   await Promise.all([

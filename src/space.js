@@ -1,6 +1,6 @@
 // Космос за стеклом: звёзды, туманность, Земля из NightClub (T_BackgroundSpace), дневная планета, обломки.
 import * as THREE from 'three'
-import { A } from './assets.js'; import { center, radial, rng } from './path.js'
+import { A } from './assets.js'; import { shader } from './gfx.js'; import { LEN, center, tangent, radial, rng } from './path.js'
 const NOISE = `float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float ns(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<6;i++){s+=a*ns(p);p=p*2.03+7.1;a*=.5;}return s;}`
@@ -32,24 +32,33 @@ export class Space {
     const ball = new THREE.Mesh(new THREE.SphereGeometry(1000, 96, 64), flat(new THREE.ShaderMaterial({ uniforms: pu, vertexShader: vs, fragmentShader: atm + 'void main(){vec3 n=normalize(vN);float d=max(dot(n,L),0.);vec3 c=pow(texture2D(t,vUv).rgb,vec3(2.2));float f=pow(1.-max(dot(n,normalize(vV)),0.),3.);c=c*(d*1.5+.015)+A*f*(d*.9+.08);gl_FragColor=vec4(c*k,1.);}' })))
     const halo = new THREE.Mesh(new THREE.SphereGeometry(1045, 96, 64), flat(new THREE.ShaderMaterial({ uniforms: pu, side: THREE.BackSide, transparent: true, blending: THREE.AdditiveBlending, vertexShader: vs, fragmentShader: atm + 'void main(){vec3 n=normalize(vN);float r=max(dot(-n,normalize(vV)),0.);float f=smoothstep(0.,.42,r);float d=max(dot(n,L)+.25,0.);gl_FragColor=vec4(A*pow(f,2.2)*d*1.6*k,1.);}' })))
     ball.renderOrder = -9; halo.renderOrder = -8; this.planet.add(ball, halo); this.ball = ball; this.root.add(this.planet)
-    this.debris(scene)
+    this.debris(scene); this.blackHole(renderer)
   }
   debris(scene) {
     const r = rng(77), M = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Vector3(), d = new THREE.Vector3()
     let g = new THREE.IcosahedronGeometry(1, 3); { const p = g.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 0.75 + 0.28 * Math.sin(v.x * 3.1 + 1) * Math.cos(v.y * 2.7) + 0.13 * Math.sin(v.z * 7 + v.x * 5) + 0.05 * Math.sin(v.y * 15); p.setXYZ(i, v.x * k * 1.2, v.y * k, v.z * k * 0.9) } g.computeVertexNormals() }
-    const mat = new THREE.MeshStandardMaterial({ color: 0x5b5450, map: A.tex.metal, roughness: 0.95, metalness: 0.05, fog: false }); this.rocks = new THREE.InstancedMesh(g, mat, 260); let i = 0
-    for (; i < 260; i++) { const s = r() * 740, a = r() * 7, k = 26 + r() * r() * 190; center(s, c).addScaledVector(radial(s, a, d), k); q.set(r() - 0.5, r() - 0.5, r() - 0.5, r() - 0.5).normalize(); const z = 0.4 + r() * r() * 5 * (k / 60); this.rocks.setMatrixAt(i, M.compose(c, q, d.set(z, z, z))) }
+    const mat = new THREE.MeshStandardMaterial({ color: 0x5b5450, map: A.tex.metal, roughness: 0.95, metalness: 0.05, fog: false }); this.rocks = new THREE.InstancedMesh(g, mat, 420); let i = 0
+    for (; i < 420; i++) { const s = r() * (LEN + 14), a = r() * 7, k = 26 + r() * r() * 190; center(s, c).addScaledVector(radial(s, a, d), k); q.set(r() - 0.5, r() - 0.5, r() - 0.5, r() - 0.5).normalize(); const z = 0.4 + r() * r() * 5 * (k / 60); this.rocks.setMatrixAt(i, M.compose(c, q, d.set(z, z, z))) }
     this.rocks.frustumCulled = false; scene.add(this.rocks)
     // Обломки той же модульной станции
     this.wrecks = []; const src = A.gltf.exterior.scene
-    for (const [s, a, k, z] of [[60, 1.9, 62, 2.2], [118, -1.5, 80, 3.2], [150, 2.8, 110, 4], [345, -1.9, 60, 2.2], [400, 1.7, 85, 3.4], [440, 2.9, 70, 2.4], [505, -2.2, 90, 3.4]]) { const o = src.clone(true); o.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.fog = false; m.material.envMapIntensity = 0.35; m.material.side = THREE.DoubleSide } }); center(s, o.position).addScaledVector(radial(s, a, d), k); o.quaternion.set(r() - 0.5, r() - 0.5, r() - 0.5, r() - 0.5).normalize(); o.scale.setScalar(z); o.userData.s = s; o.userData.w = (r() - 0.5) * 0.03; scene.add(o); this.wrecks.push(o) }
+    for (const [s, a, k, z] of [[60, 1.9, 62, 2.2], [118, -1.5, 80, 3.2], [150, 2.8, 110, 4], [501, -1.9, 60, 2.2], [556, 1.7, 85, 3.4], [596, 2.9, 70, 2.4], [660, -2.2, 90, 3.4], [730, 1.8, 70, 2.6], [1070, -1.4, 45, 2.4], [1110, 1.6, 60, 3], [1160, -2.4, 52, 2.2], [1230, 2, 60, 3]]) { const o = src.clone(true); o.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.fog = false; m.material.envMapIntensity = 0.35; m.material.side = THREE.DoubleSide } }); center(s, o.position).addScaledVector(radial(s, a, d), k); o.quaternion.set(r() - 0.5, r() - 0.5, r() - 0.5, r() - 0.5).normalize(); o.scale.setScalar(z); o.userData.s = s; o.userData.w = (r() - 0.5) * 0.03; scene.add(o); this.wrecks.push(o) }
+  }
+  /** Чёрная дыра: ход лучей считаем один раз (метрика Шварцшильда), диск крутим поверх сохранённых координат. */
+  blackHole(renderer) {
+    const N = 900, rt = new THREE.WebGLRenderTarget(N, N, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }), sc = new THREE.Scene(); sc.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, blending: THREE.NoBlending, vertexShader: 'varying vec2 u;void main(){u=uv*2.-1.;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `varying vec2 u;void main(){float th=.16;vec3 F=vec3(0.,sin(th),-cos(th))*-1.;vec3 cam=vec3(0.,sin(th)*30.,cos(th)*30.),f=normalize(-cam),r=vec3(1.,0.,0.),up=cross(r,f);vec3 p=cam,v=normalize(f+(r*u.x+up*u.y)*.62);p+=v*14.;vec3 hv=cross(p,v);float h2=dot(hv,hv);vec4 o=vec4(0.);int n=0;for(int i=0;i<420;i++){float R=length(p);if(R<1.)break;if(R>34.)break;float dt=clamp(R*.035,.02,.5);vec3 q=p+v*dt;if(p.y*q.y<0.){vec3 h=mix(p,q,p.y/(p.y-q.y));float d=length(h);if(d>2.4&&d<13.){if(n==0)o.xy=h.xz;else if(n==1)o.zw=h.xz;n++;}}v+=-1.5*h2*q/pow(length(q),5.)*dt;p=q;}gl_FragColor=o;}` })))
+    renderer.setRenderTarget(rt); renderer.render(sc, new THREE.Camera()); renderer.setRenderTarget(null)
+    const m = shader(`uniform sampler2D t;vec3 em(vec2 h,float k){float r=length(h);if(r<2.5)return vec3(0.);float a=atan(h.y,h.x),w=7./pow(r,1.5);float tt=T*w*.55;vec2 c=mat2(cos(tt),sin(tt),-sin(tt),cos(tt))*h;float n=fb(c*1.15+vec2(r*1.8))*.55+fb(vec2(r*5.5,3.))*.75;float s=smoothstep(2.6,3.4,r)*smoothstep(12.6,6.,r);float dp=pow(1.+.62*h.x/r/sqrt(max(r-1.,.5))*1.35,3.4);vec3 col=mix(vec3(1.,.36,.09),vec3(1.,.8,.55),clamp(dp*.55-.1+2./r,0.,1.));return col*s*pow(n,2.6)*2.1*dp*(3.4/r)*k;}
+vec4 S(vec2 q){return texture2D(t,q);}void main(){vec2 px=vec2(1./900.);vec3 c=vec3(0.);for(int i=0;i<4;i++){vec4 s=S(u+vec2(i==0||i==2?-.3:.3,i<2?-.3:.3)*px);c+=em(s.xy,1.)+em(s.zw,.8);}c*=.25;vec2 d=(u-.5)*2.;float r=length(d),bh=smoothstep(.147,.139,r);float g=exp(-r*4.2)*.16;c+=vec3(1.,.5,.2)*g*(1.-bh);gl_FragColor=vec4(c*smoothstep(1.,.75,r),max(bh,clamp(max(c.r,c.g),0.,1.)));}`, { t: { value: rt.texture } }, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })
+    m.toneMapped = true; this.bh = new THREE.Mesh(new THREE.PlaneGeometry(6200, 6200), m); this.bh.renderOrder = -9; this.root.add(this.bh)
   }
   /** kind: 'day' | 'night' | 'off' — что видно за стеклом. */
-  setMode(kind) { this.kind = kind; this.root.visible = kind !== 'off'; this.rocks.visible = kind !== 'off'; this.planet.visible = kind === 'day'; this.earth.visible = kind === 'night' }
+  setMode(kind) { this.kind = kind; this.root.visible = kind !== 'off'; this.rocks.visible = kind !== 'off'; this.planet.visible = kind === 'day'; this.earth.visible = kind === 'night'; this.bh.visible = kind === 'hole' }
   update(dt, cam, s) {
     this.root.position.copy(cam.position)
     if (this.kind === 'day') { this.planet.position.set(-1150, -560, -900); this.planet.rotation.y += dt * 0.004 }
     if (this.kind === 'night') { this.earth.position.set(-900, -560, -2100); this.earth.lookAt(cam.position.x, cam.position.y, cam.position.z) }
+    if (this.kind === 'hole') { const k = this.bhK ??= [0.75, -0.8, -0.45], t = tangent(1115), a = radial(1115, Math.PI / 2), b = radial(1115, 0); this.bh.position.set(0, 0, 0).addScaledVector(t, 1700 * k[0]).addScaledVector(a, 1700 * k[1]).addScaledVector(b, -1700 * k[2]); this.bh.up.copy(radial(1115, 2.6)); this.bh.lookAt(cam.position) }
     for (const w of this.wrecks) { w.visible = this.kind !== 'off' && Math.abs(w.userData.s - s) < 170; w.rotateY(w.userData.w * dt) }
   }
 }

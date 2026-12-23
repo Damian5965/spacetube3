@@ -2,7 +2,8 @@
 import * as THREE from 'three'
 import * as SK from 'three/addons/utils/SkeletonUtils.js'
 import { A, parts } from './assets.js'; import { R, point, surfaceQuat, wrap, clamp, damp, rand, radial, tangent, center, axes } from './path.js'
-import { inHole, SECTORS, sectorAt, THEMES } from './level.js'
+import { TYPES2, foes2 } from './foes2.js'; import { actor } from './gfx.js'
+import { inHole, SECTORS, sectorAt, THEMES, sh } from './level.js'
 const v = new THREE.Vector3(), v2 = new THREE.Vector3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), D = Math.PI / 180
 const TYPES = {
   spider: { hp: 62, scale: 0.118, r: 0.92, h: 0.96, speed: 3.6, near: 6.5, far: 13, score: 100, dmg: 11, eye: 0xff2a1a },
@@ -11,63 +12,74 @@ const TYPES = {
   drone: { hp: 42, r: 0.8, h: 3.4, speed: 4.5, near: 7, far: 14, score: 120, dmg: 10 },
   mine: { hp: 14, r: 0.9, h: 1.1, speed: 0, score: 40, dmg: 36 },
   monster: { hp: 210, r: 0.95, h: 1.45, speed: 5.4, score: 250, dmg: 24 },
-  boss: { hp: 2100, scale: 0.36, r: 2.3, h: 2.7, speed: 3.2, near: 9, far: 20, score: 5000, dmg: 16, eye: 0xff2a1a },
+  boss: { hp: 3000, scale: 0.36, r: 2.3, h: 2.7, speed: 3.2, near: 9, far: 20, score: 5000, dmg: 16, eye: 0xff2a1a },
+  ...TYPES2,
 }
 export const SPAWNS = [ // [тип, s, угол°]
   ['spider', 30, 30], ['runner', 48, -60], ['spider', 58, 150], ['drone', 66, 0], ['mine', 72, -30], ['mine', 74, 60], ['spider', 82, -90], ['runner', 96, 20], ['runner', 97, 60], ['spider', 106, -150], ['drone', 112, 120], ['mine', 116, 170], ['mine', 126, -90], ['spider', 132, 140], ['heavy', 140, -150],
   ['spider', 170, 60], ['runner', 186, 0], ['runner', 187, 180], ['drone', 202, 90], ['spider', 208, 150], ['mine', 216, 30], ['mine', 218, -140], ['heavy', 234, -90], ['runner', 246, 120], ['runner', 247, -120], ['runner', 248, 0], ['drone', 256, 60], ['spider', 262, -60], ['spider', 276, 90], ['mine', 280, -30], ['drone', 288, -90], ['heavy', 296, 60], ['spider', 300, 180],
   ['monster', 330, -40], ['drone', 342, 90], ['spider', 354, 180], ['monster', 368, 60], ['mine', 376, 0], ['drone', 386, -90], ['drone', 392, 90], ['monster', 406, -100], ['runner', 414, 0], ['runner', 415, 120], ['runner', 416, -120], ['monster', 436, 100], ['spider', 442, -60], ['heavy', 450, 60],
   ['spider', 480, 90], ['monster', 494, 0], ['mine', 502, 60], ['spider', 510, 180], ['spider', 514, 90], ['drone', 528, 0], ['monster', 542, -120], ['monster', 548, 120], ['runner', 560, 160], ['runner', 561, -160], ['mine', 566, 0], ['heavy', 580, 0], ['drone', 588, 100], ['spider', 596, -110], ['monster', 600, 40],
-]
+].map(([t, s, a]) => [t, sh(s), a]).concat([
+  // Плавильня
+  ['runner', 330, 60], ['runner', 331, -60], ['turret', 340, 180], ['spider', 350, 0], ['drone', 362, 90], ['heavy', 374, -120], ['turret', 392, 60], ['runner', 398, 150], ['runner', 399, -150], ['mine', 410, 0], ['mine', 412, 120], ['spider', 420, -90], ['turret', 436, 0], ['drone', 440, 180], ['heavy', 452, 40],
+  // Оранжерея
+  ['spitter', 636, 0], ['mine', 644, -60], ['spitter', 660, 120], ['spitter', 664, -120], ['drone', 676, 0], ['monster', 686, 60], ['runner', 706, -30], ['runner', 707, 30], ['turret', 716, 180], ['spitter', 724, -90], ['monster', 740, 150], ['spitter', 746, 0], ['heavy', 758, -90],
+  // Разлом
+  ['drone', 1050, 60], ['turret', 1061, 90], ['drone', 1070, -120], ['spider', 1078, 180], ['turret', 1093, -60], ['drone', 1104, 0], ['drone', 1110, 180], ['heavy', 1116, 60], ['turret', 1133, 180], ['drone', 1142, 60], ['drone', 1156, 0], ['turret', 1172, 90], ['drone', 1176, -90], ['heavy', 1180, 180],
+])
 const glowMat = (fx, col, k = 1) => new THREE.SpriteMaterial({ map: fx.soft, color: new THREE.Color(col).multiplyScalar(k), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })
 const LEGS = [['BL', 1, -1], ['BR', -1, -1], ['LF', 1, 1], ['RF', -1, 1]]
 export class Enemy {
   constructor(G, type, s, aDeg) {
-    const T = TYPES[type]; Object.assign(this, { G, type, T, s, a: wrap(aDeg * D), h: 0, hp: T.hp, max: T.hp, r: T.r, score: T.score, vs: 0, vc: 0, yaw: Math.PI, cd: rand(0.8, 2.2), t: rand(10), awake: false, state: 'idle', pos: new THREE.Vector3(), home: s, strafe: Math.random() < 0.5 ? 1 : -1, hitT: 0, st: 0, sec: SECTORS.findIndex((x) => s < x.s1), step: 0, hc: T.h })
+    const T = TYPES[type]; Object.assign(this, { G, type, T, s, a: wrap(aDeg * D), h: 0, hp: T.hp, max: T.hp, r: T.r, score: T.score, vs: 0, vc: 0, yaw: Math.PI, cd: rand(0.8, 2.2), t: rand(10), awake: false, state: 'idle', pos: new THREE.Vector3(), home: s, strafe: Math.random() < 0.5 ? 1 : -1, hitT: 0, st: 0, sec: SECTORS.findIndex((x) => s < x.s1), step: 0, hc: T.h, lift: 0, u: { hit: { value: 0 }, in: { value: 1 } } })
+    if (!['drone', 'mine', 'node', 'heart'].includes(type)) for (let i = 1; i < 32 && inHole(s, this.a, -0.7); i++) this.a = wrap(aDeg * D + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.2)
     this.root = new THREE.Group(); const th = SECTORS[this.sec].theme, env = G.level.env[th]
-    if (T.scale) {
-      const o = (this.model = A.gltf.robot.scene.clone(true)); this.b = {}; const tint = th === 'ice' ? 0x9fc6e0 : 0xffffff; o.traverse((x) => { this.b[x.name] = x; if (x.isMesh) { x.castShadow = true; x.material = x.material.clone(); x.material.envMap = env; x.material.envMapIntensity = 1.6; x.material.color.set(tint).multiplyScalar(type === 'runner' ? 1.8 : 1.35); x.material.emissive.set(T.eye); x.material.emissiveIntensity = 6; (this.mats ??= []).push(x.material) } })
+    if (TYPES2[type]) this.build2(type, th, env)
+    else if (T.scale) {
+      const o = (this.model = A.gltf.robot.scene.clone(true)); this.b = {}; const tint = th === 'ice' ? 0x9fc6e0 : 0xffffff; o.traverse((x) => { this.b[x.name] = x; if (x.isMesh) { x.castShadow = true; x.material = x.material.clone(); x.material.envMap = env; x.material.envMapIntensity = 1.6; x.material.color.set(tint).multiplyScalar(type === 'runner' ? 1.8 : 1.35); x.material.emissive.set(T.eye); x.material.emissiveIntensity = 6; (this.mats ??= []).push(actor(x.material, this.u, 0.7)) } })
       o.scale.multiplyScalar(T.scale); this.root.add(o); this.leg = LEGS.map(([n, sx, sz]) => { const u = this.b[Object.keys(this.b).find((k) => k.startsWith(n + 'UpperLeg'))], l = this.b[Object.keys(this.b).find((k) => k.startsWith(n + 'LowerLeg'))]; return { u, l, q0: u.quaternion.clone(), l0: l.quaternion.clone(), sx, sz, ax: new THREE.Vector3(sz, 0, -sx).normalize() } }); this.head = this.b[Object.keys(this.b).find((k) => /^Head/.test(k))]; this.h0 = this.head.quaternion.clone()
       this.eye = new THREE.Sprite(glowMat(G.fx, T.eye, 1.5)); this.eye.scale.setScalar(T.scale * 6.5); this.eye.position.set(0, T.scale * 8.4, T.scale * 3.2); this.root.add(this.eye)
     } else if (type === 'drone' || type === 'mine') {
-      const p = parts('spheres', type === 'drone' ? 'spheres1' : 'spheres2')[0], m = p.material.clone(); m.envMap = env; m.envMapIntensity = 1.6; this.mats = [m]; const b = new THREE.Mesh(p.geometry, m); b.castShadow = true; b.scale.setScalar(type === 'drone' ? 0.66 : 0.56); this.root.add(b); this.ball = b
+      const p = parts('spheres', type === 'drone' ? 'spheres1' : 'spheres2')[0], m = p.material.clone(); m.envMap = env; m.envMapIntensity = 1.6; this.mats = [actor(m, this.u)]; const b = new THREE.Mesh(p.geometry, m); b.castShadow = true; b.scale.setScalar(type === 'drone' ? 0.66 : 0.56); this.root.add(b); this.ball = b
       const red = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2412).multiplyScalar(3) }); if (type === 'mine') { const dk = G.level.mats[th].dark, c = new THREE.ConeGeometry(0.15, 0.55, 4).translate(0, 0.62, 0); for (const d of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const k = new THREE.Mesh(c, dk); k.quaternion.setFromUnitVectors(Y, v.set(...d)); b.add(k); k.scale.setScalar(1.9) } for (let i = 0; i < 3; i++) { const g = new THREE.Mesh(new THREE.TorusGeometry(1.03, 0.035, 5, 40), red); if (i) g.rotation[i > 1 ? 'x' : 'y'] = Math.PI / 2; b.add(g) } } else { const g = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), red); g.position.z = 0.78; b.add(g); if (m.emissiveMap) { m.emissive.set(0xff4020); m.emissiveIntensity = 4 } }
       this.eye = new THREE.Sprite(glowMat(G.fx, 0xff3020, 0.9)); this.eye.scale.setScalar(1.6); this.root.add(this.eye); this.h = T.h
     } else {
-      const g = A.gltf.monster, o = (this.model = SK.clone(g.scene)); o.scale.setScalar(0.0155); o.traverse((x) => { if (x.isMesh) { x.castShadow = true; x.frustumCulled = false; x.material = x.material.clone(); x.material.envMap = env; x.material.envMapIntensity = 2.2; x.material.color.setScalar(1.7); (this.mats ??= []).push(x.material) } }); this.root.add(o); this.mx = new THREE.AnimationMixer(o); this.ac = {}
+      const g = A.gltf.monster, o = (this.model = SK.clone(g.scene)); o.scale.setScalar(0.0155); o.traverse((x) => { if (x.isMesh) { x.castShadow = true; x.frustumCulled = false; x.material = x.material.clone(); x.material.envMap = env; x.material.envMapIntensity = 2.2; x.material.color.setScalar(1.7); (this.mats ??= []).push(actor(x.material, this.u, 0.9)) } }); this.root.add(o); this.mx = new THREE.AnimationMixer(o); this.ac = {}
       const legs = /Leg|Hub001/; for (const c of g.animations) { const own = c.name.startsWith('legs'); const cl = own ? c : new THREE.AnimationClip(c.name + 'U', c.duration, c.tracks.filter((t) => !legs.test(t.name))); this.ac[c.name] = this.mx.clipAction(cl); if (!own) { const lg = new THREE.AnimationClip(c.name + 'L', c.duration, c.tracks.filter((t) => legs.test(t.name))); this.ac[c.name + 'L'] = this.mx.clipAction(lg) } } for (const k in this.ac) { this.ac[k].play(); this.ac[k].setEffectiveWeight(0) } for (const k of ['reveal', 'revealL']) { this.ac[k].setLoop(THREE.LoopOnce); this.ac[k].clampWhenFinished = true } this.mw = {}; this.ac.idle.time = this.ac.idleL.time = rand(8)
     }
     G.scene.add(this.root); this.place()
   }
-  place() { point(this.s, this.a, this.h, this.root.position); surfaceQuat(this.s, this.a, q); this.root.quaternion.copy(q).multiply(q2.setFromAxisAngle(Y, -this.yaw)); radial(this.s, this.a, v).negate(); this.pos.copy(this.root.position).addScaledVector(v, this.type === 'drone' || this.type === 'mine' ? 0 : this.hc) }
+  place() { point(this.s, this.a, this.h, this.root.position); surfaceQuat(this.s, this.a, q); this.root.quaternion.copy(q).multiply(q2.setFromAxisAngle(Y, -this.yaw)); radial(this.s, this.a, v).negate(); this.pos.copy(this.root.position).addScaledVector(v, ['drone', 'mine', 'node', 'heart'].includes(this.type) ? 0 : this.hc) }
   hurt(d, at, dir) {
-    if (this.hp <= 0) return; const G = this.G; if (this.type === 'boss' && G.bossShield) { G.fx.spark(at, 0x60c0ff, 6); G.audio.block(); return 'block' } if (!this.awake) this.wake(true)
+    if (this.hp <= 0) return; const G = this.G; if ((this.type === 'boss' && G.bossShield) || this.shielded) { G.fx.spark(at, 0x60c0ff, 6); G.audio.block(); return 'block' } if (!this.awake) this.wake(true)
     this.hp -= d; this.hitT = 1; G.audio.hit(); if (this.type === 'monster') { G.fx.burst(at, 7, 0xa01010, 4, 0.16, 0.5, 0.9); this.vs *= 0.8; if (!this.cower && this.hp < this.max * 0.45 && this.hp > 0) { this.cower = true; this.state = 'cower'; this.st = 1.6; G.audio.moan() } } else G.fx.spark(at, 0xffc070, 6)
     if (this.hp <= 0) this.die()
   }
   wake(chain) { this.awake = true; if (this.type === 'monster') { this.state = 'reveal'; this.st = 0.9; this.ac.reveal.reset().play(); this.ac.revealL.reset().play(); this.G.audio.scream() } if (chain) for (const x of this.G.foes) if (x !== this && !x.awake && Math.abs(x.s - this.s) < 9 && x.type !== 'mine' && x.type !== 'monster') x.wake() }
   die() {
-    const G = this.G, k = { runner: 0.75, heavy: 1.5, boss: 3, monster: 0.9 }[this.type] ?? 1; this.hp = 0; G.onKill(this); const col = this.type === 'monster' ? 0xc02418 : 0xff7a28; G.fx.explode(this.pos, k, col); G.audio.explode(k)
+    const G = this.G, k = { runner: 0.75, heavy: 1.5, boss: 3, heart: 4.5, monster: 0.9 }[this.type] ?? 1; this.hp = 0; G.onKill(this); const col = { monster: 0xc02418, spitter: 0x3aff8a, heart: 0xb060ff }[this.type] ?? 0xff7a28; G.fx.explode(this.pos, k, col); G.audio.explode(k)
     if (this.type === 'monster') G.fx.burst(this.pos, 60, 0x8a0c0c, 8, 0.3, 0.9, 1.2)
     if (this.T.scale) for (const L of this.leg) { const m = L.u.clone(true); L.u.getWorldPosition(v); const g = new THREE.Group(); L.u.getWorldQuaternion(g.quaternion); L.u.getWorldScale(g.scale); m.position.set(0, 0, 0); m.quaternion.identity(); g.add(m); const p = v.clone(); G.fx.gib(g, p, p.clone().sub(this.pos).normalize().multiplyScalar(rand(4, 9)).add(v2.set(rand(-2, 2), rand(-2, 2), rand(-2, 2)))); G.fx.gibs.at(-1).s = this.s }
+    if (['drone', 'mine', 'turret', 'node', 'heart'].includes(this.type)) for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(G.fx.chunksG, G.level.mats[SECTORS[this.sec].theme].metal), d = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(); m.scale.setScalar(rand(0.7, 2.4)); G.fx.gib(m, this.pos.clone().addScaledVector(d, 0.3), d.multiplyScalar(rand(4, 11))); G.fx.gibs.at(-1).s = this.s }
     if (this.type === 'mine') this.blast(3.6, this.T.dmg); this.G.scene.remove(this.root); this.dead = true
   }
   blast(r, dmg) { const P = this.G.player, d = P.mid.distanceTo(this.pos); if (d < r) P.hurt(dmg * (1 - d / r * 0.6), this.pos); for (const x of this.G.foes) if (x !== this && x.hp > 0 && x.pos.distanceTo(this.pos) < r) setTimeout(() => x.hp > 0 && x.hurt(60, x.pos), 90) }
   fire(sp, spread = 0, col = 0xff3018, dmg, big = 1) { const G = this.G, P = G.player, p = this.muz(), d = P.mid.clone().sub(p); const t = d.length() / sp; d.addScaledVector(tangent(P.s, v), P.vs * t * 0.45).normalize(); if (spread) d.add(v.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(spread)).normalize(); G.fx.shoot({ s: this.s, pos: p, vel: d.multiplyScalar(sp), col, dmg: dmg ?? this.T.dmg, foe: true, r: 0.2 * big, life: 4, w: 1.7 * big, len: 0.8 }); G.fx.p(p, v.set(0, 0, 0), col, 1.4 * big, 0.1, 2.5) }
   muz() { return this.eye.getWorldPosition(new THREE.Vector3()) }
   update(dt) {
-    const G = this.G, P = G.player, T = this.T; this.t += dt; const ds = P.s - this.s, da = wrap(P.a - this.a), arc = da * (R - 0.5), dist = P.mid.distanceTo(this.pos)
+    const G = this.G, P = G.player, T = this.T; this.t += dt; this.lift *= Math.exp(-2.2 * dt); if (this.u.in.value < 1) this.u.in.value = Math.min(1, this.u.in.value + dt * 1.5); this.u.hit.value = this.hitT; const ds = P.s - this.s, da = wrap(P.a - this.a), arc = da * (R - 0.5), dist = P.mid.distanceTo(this.pos)
     if (this.hitT > 0) { this.hitT = Math.max(0, this.hitT - dt * 7); if (this.mats) for (const m of this.mats) { if (this.type === 'monster') { m.emissive.setRGB(this.hitT * 0.6, 0, 0); m.emissiveMap = null } else m.emissiveIntensity = 6 + this.hitT * 14 } }
     // активация только внутри текущего отсека
     if (!this.awake) { const open = !G.level.doors.some((d) => d.open < 0.6 && d.s > Math.min(P.s, this.s) && d.s < Math.max(P.s, this.s)); const rng = this.type === 'monster' ? 13 : this.type === 'mine' ? 3.4 : 24; if (open && !P.dead && (this.type === 'mine' || this.type === 'monster' ? dist < rng : Math.abs(ds) < rng)) this.wake() }
-    if (this.type === 'monster') this.monster(dt, ds, arc, dist); else if (this.type === 'mine') this.mine(dt, dist); else if (this.type === 'drone') this.drone(dt, ds, da, dist); else if (this.type === 'boss') this.boss(dt, ds, arc, dist); else this.robot(dt, ds, arc, dist)
+    if (this.type === 'turret') this.turret(dt, ds, dist); else if (this.type === 'spitter') this.spitter(dt, ds, dist); else if (this.type === 'node') this.node(dt); else if (this.type === 'heart') this.heart(dt, ds, dist); else if (this.type === 'monster') this.monster(dt, ds, arc, dist); else if (this.type === 'mine') this.mine(dt, dist); else if (this.type === 'drone') this.drone(dt, ds, da, dist); else if (this.type === 'boss') this.boss(dt, ds, arc, dist); else this.robot(dt, ds, arc, dist)
     this.place(); if (this.T.scale) this.legs(dt)
   }
   move(dt, ws, wc, acc = 6) {
     this.vs += (ws - this.vs) * damp(acc, dt); this.vc += (wc - this.vc) * damp(acc, dt); let s = this.s + this.vs * dt, a = wrap(this.a + this.vc * dt / (R - 0.4)); if (inHole(s, a, -0.5)) { if (!inHole(s, this.a, -0.5)) a = this.a; else if (!inHole(this.s, a, -0.5)) s = this.s; else { s = this.s; a = this.a } this.strafe *= -1 }
     const x = SECTORS[this.sec]; s = clamp(s, x.s0 + 2.5, x.s1 - (this.type === 'boss' ? 12 : 2.5)); for (const c of this.G.level.colliders) if (Math.abs(c.s - s) < 2.2) { const ds = s - c.s, dc = wrap(a - c.a) * R, d = Math.hypot(ds, dc), m = c.r + this.r * 0.8; if (d < m) { const k = (m - d) / (d || 1); s += ds * k; a = wrap(a + dc * k / R) } }
     for (const o of this.G.foes) if (o !== this && o.hp > 0 && o.type !== 'drone' && o.type !== 'mine' && Math.abs(o.s - s) < 2) { const ds = s - o.s, dc = wrap(a - o.a) * R, d = Math.hypot(ds, dc), m = (this.r + o.r) * 0.9; if (d < m && d > 0.01) { const k = (m - d) / d * 0.3; s += ds * k; a = wrap(a + dc * k / R) } }
-    this.s = s; this.a = a; this.h = this.G.level.floor(s, a) * 0.6
+    this.s = s; this.a = a; this.h = this.G.level.floor(s, a) * 0.6 + this.lift
   }
   face(yaw, k, dt) { this.yaw = wrap(this.yaw + wrap(yaw - this.yaw) * damp(k, dt)) }
   robot(dt, ds, arc, dist) {
@@ -110,3 +122,4 @@ export class Enemy {
     if (this.awake) this.head.quaternion.copy(this.h0).multiply(q.setFromAxisAngle(Y, Math.sin(this.t * 1.7) * 0.12))
   }
 }
+Object.assign(Enemy.prototype, foes2)

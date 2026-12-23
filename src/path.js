@@ -1,7 +1,7 @@
 // Осевая линия трубы. Вся игровая логика живёт в координатах трубы:
 //   s — метры вдоль оси, a — угол по окружности (0 = «низ»), h — высота над стенкой.
 import { Vector3, Matrix4, Quaternion } from 'three'
-export const R = 6, LEN = 726
+export const R = 6, LEN = 1316
 const N = LEN + 41, OFF = 20 // запас по краям
 const C = [], T = [], U = [], E = []
 {
