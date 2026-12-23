@@ -1,6 +1,7 @@
 // Космос за стеклом: звёзды, туманность, Земля из NightClub (T_BackgroundSpace), дневная планета, обломки.
 import * as THREE from 'three'
-import { A } from './assets.js'; import { shader } from './gfx.js'; import { LEN, center, tangent, radial, rng } from './path.js'
+import { A } from './assets.js'; import { shader } from './gfx.js'; import { LEN, S3, center, tangent, radial, rng } from './path.js'
+const BH = S3(1115)
 const NOISE = `float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float ns(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<6;i++){s+=a*ns(p);p=p*2.03+7.1;a*=.5;}return s;}`
@@ -42,7 +43,7 @@ export class Space {
     this.rocks.frustumCulled = false; scene.add(this.rocks)
     // Обломки той же модульной станции
     this.wrecks = []; const src = A.gltf.exterior.scene
-    for (const [s, a, k, z] of [[60, 1.9, 62, 2.2], [118, -1.5, 80, 3.2], [150, 2.8, 110, 4], [501, -1.9, 60, 2.2], [556, 1.7, 85, 3.4], [596, 2.9, 70, 2.4], [660, -2.2, 90, 3.4], [730, 1.8, 70, 2.6], [1070, -1.4, 45, 2.4], [1110, 1.6, 60, 3], [1160, -2.4, 52, 2.2], [1230, 2, 60, 3]]) { const o = src.clone(true); o.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.fog = false; m.material.envMapIntensity = 0.35; m.material.side = THREE.DoubleSide } }); center(s, o.position).addScaledVector(radial(s, a, d), k); o.quaternion.set(r() - 0.5, r() - 0.5, r() - 0.5, r() - 0.5).normalize(); o.scale.setScalar(z); o.userData.s = s; o.userData.w = (r() - 0.5) * 0.03; scene.add(o); this.wrecks.push(o) }
+    for (const [s, a, k, z] of [[60, 1.9, 62, 2.2], [118, -1.5, 80, 3.2], [150, 2.8, 110, 4], [501, -1.9, 60, 2.2], [556, 1.7, 85, 3.4], [596, 2.9, 70, 2.4], [660, -2.2, 90, 3.4], [730, 1.8, 70, 2.6], [1070, -1.4, 45, 2.4], [1110, 1.6, 60, 3], [1160, -2.4, 52, 2.2], [1230, 2, 60, 3]].map(([s, ...q]) => [S3(s), ...q])) { const o = src.clone(true); o.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.fog = false; m.material.envMapIntensity = 0.35; m.material.side = THREE.DoubleSide } }); center(s, o.position).addScaledVector(radial(s, a, d), k); o.quaternion.set(r() - 0.5, r() - 0.5, r() - 0.5, r() - 0.5).normalize(); o.scale.setScalar(z); o.userData.s = s; o.userData.w = (r() - 0.5) * 0.03; scene.add(o); this.wrecks.push(o) }
   }
   /** Чёрная дыра: ход лучей считаем один раз (метрика Шварцшильда), диск крутим поверх сохранённых координат. */
   blackHole(renderer) {
@@ -58,7 +59,7 @@ vec4 S(vec2 q){return texture2D(t,q);}void main(){vec2 px=vec2(1./900.);vec3 c=v
     this.root.position.copy(cam.position)
     if (this.kind === 'day') { this.planet.position.set(-1150, -560, -900); this.planet.rotation.y += dt * 0.004 }
     if (this.kind === 'night') { this.earth.position.set(-900, -560, -2100); this.earth.lookAt(cam.position.x, cam.position.y, cam.position.z) }
-    if (this.kind === 'hole') { const k = this.bhK ??= [0.75, -0.8, -0.45], t = tangent(1115), a = radial(1115, Math.PI / 2), b = radial(1115, 0); this.bh.position.set(0, 0, 0).addScaledVector(t, 1700 * k[0]).addScaledVector(a, 1700 * k[1]).addScaledVector(b, -1700 * k[2]); this.bh.up.copy(radial(1115, 2.6)); this.bh.lookAt(cam.position) }
+    if (this.kind === 'hole') { const k = this.bhK ??= [0.75, -0.8, -0.45], t = tangent(BH), a = radial(BH, Math.PI / 2), b = radial(BH, 0); this.bh.position.set(0, 0, 0).addScaledVector(t, 1700 * k[0]).addScaledVector(a, 1700 * k[1]).addScaledVector(b, -1700 * k[2]); this.bh.up.copy(radial(BH, 2.6)); this.bh.lookAt(cam.position) }
     for (const w of this.wrecks) { w.visible = this.kind !== 'off' && Math.abs(w.userData.s - s) < 170; w.rotateY(w.userData.w * dt) }
   }
 }

@@ -1,7 +1,7 @@
 // Враги: робот-паук, камикадзе, тяжёлый робот, дрон, мина, Пикабу-монстр и Страж реактора.
 import * as THREE from 'three'
 import * as SK from 'three/addons/utils/SkeletonUtils.js'
-import { A, parts } from './assets.js'; import { R, point, surfaceQuat, wrap, clamp, damp, rand, radial, tangent, center, axes } from './path.js'
+import { A, parts } from './assets.js'; import { R, S3, point, surfaceQuat, wrap, clamp, damp, rand, radial, tangent, center, axes } from './path.js'
 import { TYPES2, foes2 } from './foes2.js'; import { actor } from './gfx.js'
 import { inHole, SECTORS, sectorAt, THEMES, sh } from './level.js'
 const v = new THREE.Vector3(), v2 = new THREE.Vector3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), D = Math.PI / 180
@@ -27,7 +27,11 @@ export const SPAWNS = [ // [тип, s, угол°]
   ['spitter', 636, 0], ['mine', 644, -60], ['spitter', 660, 120], ['spitter', 664, -120], ['drone', 676, 0], ['monster', 686, 60], ['runner', 706, -30], ['runner', 707, 30], ['turret', 716, 180], ['spitter', 724, -90], ['monster', 740, 150], ['spitter', 746, 0], ['heavy', 758, -90],
   // Разлом
   ['drone', 1050, 60], ['turret', 1061, 90], ['drone', 1070, -120], ['spider', 1078, 180], ['turret', 1093, -60], ['drone', 1104, 0], ['drone', 1110, 180], ['heavy', 1116, 60], ['turret', 1133, 180], ['drone', 1142, 60], ['drone', 1156, 0], ['turret', 1172, 90], ['drone', 1176, -90], ['heavy', 1180, 180],
-])
+].map(([t, s, a]) => [t, S3(s), a])).concat([
+  ['mist', [['spider', 18, 40], ['spider', 24, -120], ['monster', 30, 160], ['mine', 40, -30], ['runner', 48, 20], ['runner', 49, -40], ['drone', 60, 90], ['monster', 64, -100], ['turret', 76, 180], ['spider', 80, 30], ['mine', 90, 100], ['runner', 96, -60], ['monster', 112, 0], ['heavy', 118, 120], ['spider', 122, -150]]],
+  ['aqua', [['drone', 20, 0], ['drone', 24, 120], ['spitter', 40, 160], ['mine', 48, -60], ['spider', 54, 60], ['spitter', 62, -120], ['drone', 68, 180], ['heavy', 82, 0], ['mine', 86, 140], ['spitter', 94, 60], ['drone', 98, -90], ['drone', 104, 90], ['spitter', 116, -30], ['monster', 124, 100]]],
+  ['data', [['drone', 20, 40], ['drone', 22, -40], ['turret', 38, 90], ['runner', 48, 0], ['runner', 49, 120], ['runner', 50, -120], ['drone', 58, 180], ['heavy', 76, -90], ['drone', 88, 60], ['drone', 90, -60], ['turret', 96, 0], ['spider', 108, 90], ['spider', 110, -90], ['heavy', 120, 30], ['drone', 128, 180]]],
+].flatMap(([id, l]) => { const o = SECTORS.find((x) => x.id === id).s0; return l.map(([t, s, a]) => [t, o + s, a]) }))
 const glowMat = (fx, col, k = 1) => new THREE.SpriteMaterial({ map: fx.soft, color: new THREE.Color(col).multiplyScalar(k), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })
 const LEGS = [['BL', 1, -1], ['BR', -1, -1], ['LF', 1, 1], ['RF', -1, 1]]
 export class Enemy {
@@ -37,12 +41,12 @@ export class Enemy {
     this.root = new THREE.Group(); const th = SECTORS[this.sec].theme, env = G.level.env[th]
     if (TYPES2[type]) this.build2(type, th, env)
     else if (T.scale) {
-      const o = (this.model = A.gltf.robot.scene.clone(true)); this.b = {}; const tint = th === 'ice' ? 0x9fc6e0 : 0xffffff; o.traverse((x) => { this.b[x.name] = x; if (x.isMesh) { x.castShadow = true; x.material = x.material.clone(); x.material.envMap = env; x.material.envMapIntensity = 1.6; x.material.color.set(tint).multiplyScalar(type === 'runner' ? 1.8 : 1.35); x.material.emissive.set(T.eye); x.material.emissiveIntensity = 6; (this.mats ??= []).push(actor(x.material, this.u, 0.7)) } })
+      const o = (this.model = A.gltf.robot.scene.clone(true)); this.b = {}; const tint = th === 'ice' ? 0x9fc6e0 : 0xffffff; o.traverse((x) => { this.b[x.name] = x; if (x.isMesh) { x.castShadow = true; x.material = x.material.clone(); x.material.envMap = env; x.material.envMapIntensity = 1.6; x.material.color.set(tint).multiplyScalar(type === 'runner' ? 1.8 : 1.35); x.material.emissive.set(T.eye); x.material.emissiveIntensity = 3.4; (this.mats ??= []).push(actor(x.material, this.u, 0.7)) } })
       o.scale.multiplyScalar(T.scale); this.root.add(o); this.leg = LEGS.map(([n, sx, sz]) => { const u = this.b[Object.keys(this.b).find((k) => k.startsWith(n + 'UpperLeg'))], l = this.b[Object.keys(this.b).find((k) => k.startsWith(n + 'LowerLeg'))]; return { u, l, q0: u.quaternion.clone(), l0: l.quaternion.clone(), sx, sz, ax: new THREE.Vector3(sz, 0, -sx).normalize() } }); this.head = this.b[Object.keys(this.b).find((k) => /^Head/.test(k))]; this.h0 = this.head.quaternion.clone()
       this.eye = new THREE.Sprite(glowMat(G.fx, T.eye, 1.5)); this.eye.scale.setScalar(T.scale * 6.5); this.eye.position.set(0, T.scale * 8.4, T.scale * 3.2); this.root.add(this.eye)
     } else if (type === 'drone' || type === 'mine') {
       const p = parts('spheres', type === 'drone' ? 'spheres1' : 'spheres2')[0], m = p.material.clone(); m.envMap = env; m.envMapIntensity = 1.6; this.mats = [actor(m, this.u)]; const b = new THREE.Mesh(p.geometry, m); b.castShadow = true; b.scale.setScalar(type === 'drone' ? 0.66 : 0.56); this.root.add(b); this.ball = b
-      const red = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2412).multiplyScalar(3) }); if (type === 'mine') { const dk = G.level.mats[th].dark, c = new THREE.ConeGeometry(0.15, 0.55, 4).translate(0, 0.62, 0); for (const d of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const k = new THREE.Mesh(c, dk); k.quaternion.setFromUnitVectors(Y, v.set(...d)); b.add(k); k.scale.setScalar(1.9) } for (let i = 0; i < 3; i++) { const g = new THREE.Mesh(new THREE.TorusGeometry(1.03, 0.035, 5, 40), red); if (i) g.rotation[i > 1 ? 'x' : 'y'] = Math.PI / 2; b.add(g) } } else { const g = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), red); g.position.z = 0.78; b.add(g); if (m.emissiveMap) { m.emissive.set(0xff4020); m.emissiveIntensity = 4 } }
+      const red = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff2412).multiplyScalar(1.6) }); if (type === 'mine') { const dk = G.level.mats[th].dark, c = new THREE.ConeGeometry(0.15, 0.55, 4).translate(0, 0.62, 0); for (const d of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const k = new THREE.Mesh(c, dk); k.quaternion.setFromUnitVectors(Y, v.set(...d)); b.add(k); k.scale.setScalar(1.9) } for (let i = 0; i < 3; i++) { const g = new THREE.Mesh(new THREE.TorusGeometry(1.03, 0.035, 5, 40), red); if (i) g.rotation[i > 1 ? 'x' : 'y'] = Math.PI / 2; b.add(g) } } else { const g = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), red); g.position.z = 0.78; b.add(g); if (m.emissiveMap) { m.emissive.set(0xff4020); m.emissiveIntensity = 2.2 } }
       this.eye = new THREE.Sprite(glowMat(G.fx, 0xff3020, 0.9)); this.eye.scale.setScalar(1.6); this.root.add(this.eye); this.h = T.h
     } else {
       const g = A.gltf.monster, o = (this.model = SK.clone(g.scene)); o.scale.setScalar(0.0155); o.traverse((x) => { if (x.isMesh) { x.castShadow = true; x.frustumCulled = false; x.material = x.material.clone(); x.material.envMap = env; x.material.envMapIntensity = 2.2; x.material.color.setScalar(1.7); (this.mats ??= []).push(actor(x.material, this.u, 0.9)) } }); this.root.add(o); this.mx = new THREE.AnimationMixer(o); this.ac = {}
@@ -69,7 +73,7 @@ export class Enemy {
   muz() { return this.eye.getWorldPosition(new THREE.Vector3()) }
   update(dt) {
     const G = this.G, P = G.player, T = this.T; this.t += dt; this.lift *= Math.exp(-2.2 * dt); if (this.u.in.value < 1) this.u.in.value = Math.min(1, this.u.in.value + dt * 1.5); this.u.hit.value = this.hitT; const ds = P.s - this.s, da = wrap(P.a - this.a), arc = da * (R - 0.5), dist = P.mid.distanceTo(this.pos)
-    if (this.hitT > 0) { this.hitT = Math.max(0, this.hitT - dt * 7); if (this.mats) for (const m of this.mats) { if (this.type === 'monster') { m.emissive.setRGB(this.hitT * 0.6, 0, 0); m.emissiveMap = null } else m.emissiveIntensity = 6 + this.hitT * 14 } }
+    if (this.hitT > 0) { this.hitT = Math.max(0, this.hitT - dt * 7); if (this.mats) for (const m of this.mats) { if (this.type === 'monster') { m.emissive.setRGB(this.hitT * 0.6, 0, 0); m.emissiveMap = null } else m.emissiveIntensity = 3.4 + this.hitT * 3 } }
     // активация только внутри текущего отсека
     if (!this.awake) { const open = !G.level.doors.some((d) => d.open < 0.6 && d.s > Math.min(P.s, this.s) && d.s < Math.max(P.s, this.s)); const rng = this.type === 'monster' ? 13 : this.type === 'mine' ? 3.4 : 24; if (open && !P.dead && (this.type === 'mine' || this.type === 'monster' ? dist < rng : Math.abs(ds) < rng)) this.wake() }
     if (this.type === 'turret') this.turret(dt, ds, dist); else if (this.type === 'spitter') this.spitter(dt, ds, dist); else if (this.type === 'node') this.node(dt); else if (this.type === 'heart') this.heart(dt, ds, dist); else if (this.type === 'monster') this.monster(dt, ds, arc, dist); else if (this.type === 'mine') this.mine(dt, dist); else if (this.type === 'drone') this.drone(dt, ds, da, dist); else if (this.type === 'boss') this.boss(dt, ds, arc, dist); else this.robot(dt, ds, arc, dist)

@@ -16,11 +16,14 @@ npm run uploader
 
 | | В браузере | Архив, работает без интернета |
 | --- | --- | --- |
+| **Версия 3** | https://damian5965.github.io/spacetube3/v3/ | [SPACETUBE-3.zip](v3/SPACETUBE-3.zip), открыть `SPACETUBE-3.html` |
 | **Версия 2** | https://damian5965.github.io/spacetube3/v2/ | [SPACETUBE-2.zip](v2/SPACETUBE-2.zip), открыть `SPACETUBE-2.html` |
 | **Версия 1** | https://damian5965.github.io/spacetube3/docs/ | [SPACETUBE.zip](docs/SPACETUBE.zip), открыть `SPACETUBE.html` |
 
-Выбор версии: https://damian5965.github.io/spacetube3/. Исходники в `src/` относятся к версии 2, исходники версии 1 лежат в коммите `7b18488`.
-`npm run release` пересобирает только `v2/`, папка `docs/` не меняется.
+Выбор версии: https://damian5965.github.io/spacetube3/. Исходники в `src/` относятся к версии 3, исходники версии 2 лежат в коммите `fea9d36`, версии 1 в `7b18488`.
+`npm run release` пересобирает только `v3/`, папки `v2/` и `docs/` не меняются.
+
+В версии 3: 12 отсеков (новые: «Турбина», «Резервуар», «Архив»), заставка, кинопереходы между отсеками (`Enter` пропускает), объёмный туман, сэмплы оружия вместо синтеза, мягче свет и ползунок яркости.
 
 В версии 2: 9 отсеков, 6 пушек, турели, цветы-плевуны и финальный босс «Сердце станции»; отражения, объёмный свет, свечение, линзы чёрных дыр, размытие движения и глубина резкости.
 
@@ -45,9 +48,9 @@ npm run build    # готовая статика в dist/
 | C | режим камеры |
 | Esc / P | пауза и настройки |
 
-Код: `src/path.js` (координаты трубы), `src/level.js` (отсеки, ловушки), `src/player.js`, `src/enemies.js` (враги и расстановка `SPAWNS`), `src/main.js` (правила), `src/post.js` (постобработка), `src/sectors2.js` и `src/foes2.js` (отсеки и враги версии 2).
+Код: `src/path.js` (координаты трубы), `src/level.js` (отсеки, ловушки), `src/player.js`, `src/enemies.js` (враги и расстановка `SPAWNS`), `src/main.js` (правила), `src/post.js` (постобработка), `src/sectors2.js` и `src/foes2.js` (отсеки и враги версии 2), `src/sectors3.js` (новые отсеки), `src/cine.js` (заставка и переходы), `tools/assets/sounds.py` (сборка звуков).
 Модели в `public/assets` собираются из `assets-raw` командой `npm run assets`.
 
 ### Права на ассеты
 
-Анимации: Quaternius Universal Animation Library (CC0). Права на модели Sketchfab нужно проверить до публикации, особенно монстра (автор указывает права работодателя) и робота (пометка NoAI).
+Звуковые слои: Kenney, Sci-Fi Sounds и Impact Sounds (CC0). Анимации: Quaternius Universal Animation Library (CC0). Права на модели Sketchfab нужно проверить до публикации, особенно монстра (автор указывает права работодателя) и робота (пометка NoAI).

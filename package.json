@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "release": "vite build --outDir ../v2 --emptyOutDir && node tools/pack.mjs",
+    "release": "vite build --outDir ../v3 --emptyOutDir && node tools/pack.mjs",
     "preview": "vite preview",
     "assets": "node tools/assets/textures.mjs && node tools/assets/build-assets.mjs",
     "uploader": "node tools/uploader/server.mjs"
