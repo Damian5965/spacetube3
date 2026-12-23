@@ -1,0 +1,5 @@
+node_modules/
+dist/
+
+# Исходные ассеты, загруженные через tools/uploader: слишком большие для Git
+assets-raw/

@@ -1,0 +1,27 @@
+{
+  "name": "spacetube3",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "release": "vite build --outDir docs --emptyOutDir && node tools/pack.mjs",
+    "preview": "vite preview",
+    "assets": "node tools/assets/textures.mjs && node tools/assets/build-assets.mjs",
+    "uploader": "node tools/uploader/server.mjs"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "7z-bin": "^26.6.1",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.35.6",
+    "three": "^0.188.0",
+    "vite": "^8.4.5"
+  },
+  "dependencies": {
+    "@fontsource/exo-2": "^5.3.1",
+    "@fontsource/russo-one": "^5.3.1"
+  }
+}

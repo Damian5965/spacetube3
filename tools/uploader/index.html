@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Загрузка ассетов</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f4f5f3;
+    --panel: #fff;
+    --line: #d9dcd8;
+    --text: #1a1d1b;
+    --muted: #5d6560;
+    --accent: #0b6e4f;
+    --on-accent: #fff;
+    --error: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151716;
+      --panel: #1e2120;
+      --line: #343937;
+      --text: #eceeec;
+      --muted: #a0a8a3;
+      --accent: #56c596;
+      --on-accent: #0d1f17;
+      --error: #ff8f85;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 20px 64px; }
+  h1 { margin: 0 0 20px; font-size: 28px; line-height: 1.2; letter-spacing: -.01em; }
+  p { margin: 0; }
+  .muted { color: var(--muted); font-size: 14px; }
+
+  #drop { display: block; padding: 44px 24px; text-align: center; background: var(--panel); border: 2px dashed var(--line); border-radius: 12px; cursor: pointer; }
+  #drop:hover, #drop.over { border-color: var(--accent); }
+  #drop:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+  #drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  #drop strong { display: block; font-size: 18px; margin-bottom: 4px; }
+  #notice { margin-top: 12px; color: var(--error); white-space: pre-line; overflow-wrap: anywhere; }
+  .bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; margin: 12px 0 28px; }
+
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { padding: 16px 0; border-top: 1px solid var(--line); }
+  .row { display: flex; align-items: flex-start; gap: 16px; }
+  .info { flex: 1; min-width: 0; }
+  .name { font-weight: 600; overflow-wrap: anywhere; }
+  .status { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .status.done { color: var(--accent); }
+  .status.error { color: var(--error); }
+  progress { appearance: none; display: block; width: 100%; height: 6px; margin-top: 10px; border: 0; border-radius: 3px; overflow: hidden; background: var(--line); }
+  progress::-webkit-progress-bar { background: var(--line); }
+  progress::-webkit-progress-value { background: var(--accent); }
+  progress::-moz-progress-bar { background: var(--accent); }
+
+  button { font: inherit; font-size: 14px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); cursor: pointer; white-space: nowrap; }
+  button:hover { border-color: var(--muted); }
+  button.sure { border-color: var(--error); color: var(--error); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  form input { font: inherit; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); }
+  :is(button, form input):focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Загрузка ассетов</h1>
+  <label id="drop">
+    <input type="file" id="picker" multiple>
+    <strong>Перетащите архивы сюда или нажмите, чтобы выбрать</strong>
+    <span class="muted">ZIP, RAR, 7z, в том числе многотомные, и отдельные файлы: GLB, FBX, текстуры, звук</span>
+  </label>
+  <p id="notice" role="alert" hidden></p>
+  <div class="bar muted">
+    <span>Не закрывайте вкладку, пока идёт загрузка. Если она прервалась, выберите тот же файл ещё раз.</span>
+    <span id="free"></span>
+  </div>
+  <noscript><p>Для загрузки нужен включённый JavaScript.</p></noscript>
+  <ul id="list"></ul>
+</main>
+
+<template id="row">
+  <li>
+    <div class="row">
+      <div class="info">
+        <div class="name"></div>
+        <div class="status"></div>
+      </div>
+      <button type="button" class="delete">Удалить</button>
+    </div>
+    <progress max="100" hidden></progress>
+    <form hidden>
+      <input type="password" placeholder="Пароль от архива" aria-label="Пароль от архива" autocomplete="off">
+      <button class="primary">Распаковать</button>
+    </form>
+  </li>
+</template>
+
+<script type="module">
+const PARALLEL = 4
+const STALL_MS = 45_000
+const KB = 1024
+const SIZES = [256 * KB, 1024 * KB, 4096 * KB] // пробуем по возрастанию, начиная с 64 КБ
+const WAYS = [
+  { method: 'POST', json: false },
+  { method: 'PUT', json: false },
+  { method: 'POST', json: true },
+]
+const $ = (id) => document.getElementById(id)
+
+let route // как отправлять данные: { method, json, size }, выясняет findRoute
+const local = new Map() // id -> загрузка, которая идёт в этой вкладке
+const rows = new Map()
+const queue = []
+let items = []
+let busy = false
+let firstProbe
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const num = (n, digits = 1) => n.toLocaleString('ru-RU', { maximumFractionDigits: digits })
+function bytes(n) {
+  if (n >= 1024 ** 3) return `${num(n / 1024 ** 3, 2)} ГБ`
+  if (n >= 1024 ** 2) return `${num(n / 1024 ** 2)} МБ`
+  return `${num(Math.ceil(n / 1024), 0)} КБ`
+}
+function duration(sec) {
+  if (sec < 60) return 'меньше минуты'
+  const min = Math.round(sec / 60)
+  return min < 60 ? `${min} мин` : `${Math.floor(min / 60)} ч ${min % 60} мин`
+}
+function notice(text) {
+  $('notice').textContent = text
+  $('notice').hidden = !text
+}
+
+async function api(method, url, body) {
+  const res = await fetch(url, {
+    method,
+    headers: body ? { 'content-type': 'application/json' } : {},
+    body: body && JSON.stringify(body),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) throw Object.assign(new Error(data.error ?? `Ошибка ${res.status}`), { status: res.status })
+  return data
+}
+
+// ---------- загрузка ----------
+
+async function addFiles(files) {
+  const problems = []
+  for (const file of files) {
+    try {
+      const item = await api('POST', 'api/items', { name: file.name, size: file.size, modified: file.lastModified })
+      if (item.status !== 'uploading') {
+        if (item.status !== 'merged') problems.push(`${file.name}: уже загружен`)
+      } else if ((local.get(item.id)?.state ?? 'failed') === 'failed') {
+        const job = { id: item.id, file, chunk: item.chunk, done: new Set(item.received), sent: new Map(), todo: [], samples: [], state: 'queued' }
+        local.set(item.id, job)
+        queue.push(job)
+      }
+    } catch (err) {
+      problems.push(`${file.name}: ${err.status ? err.message : 'нет связи с сервером, попробуйте ещё раз'}`)
+    }
+  }
+  notice(problems.join('\n'))
+  refresh()
+  runQueue()
+}
+
+async function runQueue() {
+  if (busy) return
+  busy = true
+  for (let job; (job = queue.shift()); ) {
+    if (job.cancelled) continue
+    try {
+      await upload(job)
+      local.delete(job.id)
+    } catch (err) {
+      if (job.cancelled) local.delete(job.id)
+      else Object.assign(job, { state: 'failed', error: err.message })
+    }
+    refresh()
+  }
+  busy = false
+}
+
+async function upload(job) {
+  const total = Math.ceil(job.file.size / job.chunk)
+  job.todo = Array.from({ length: total }, (_, n) => n).filter((n) => !job.done.has(n))
+  job.state = 'probing'
+  route ??= await (firstProbe ?? findRoute())
+  job.state = 'active'
+  let failures = 0
+
+  const worker = async () => {
+    while (job.todo.length && !job.failed) {
+      if (job.cancelled) throw new Error('Загрузка остановлена')
+      const run = takeRun(job)
+      try {
+        await sendRun(job, run)
+        failures = 0
+        job.offline = false
+      } catch (err) {
+        job.todo = [...run, ...job.todo].sort((a, b) => a - b)
+        if (err.fatal) throw err
+        job.offline = true
+        failures++
+        report({ event: 'chunk', route, run: [run[0], run.length], error: err.message })
+        await sleep(Math.min(15_000, 1000 * 2 ** Math.min(failures, 4)))
+        // Прокси мог изменить поведение или не справляется с таким размером: выбираем путь заново.
+        if (failures >= 6) {
+          failures = 0
+          route = await findRoute(route.size / 4)
+        }
+      }
+    }
+  }
+  const stop = (err) => {
+    job.failed = true
+    throw err
+  }
+  await Promise.all(Array.from({ length: PARALLEL }, () => worker().catch(stop)))
+}
+
+/** Забирает из очереди несколько кусков подряд, сколько помещается в один запрос. */
+function takeRun(job) {
+  const max = Math.max(1, Math.floor(route.size / job.chunk))
+  let length = 1
+  while (length < max && job.todo[length] === job.todo[0] + length) length++
+  return job.todo.splice(0, length)
+}
+
+async function sendRun(job, run) {
+  const first = run[0]
+  const slice = job.file.slice(first * job.chunk, (first + run.length) * job.chunk)
+  const buffer = await slice.arrayBuffer().catch((err) => {
+    report({ event: 'read', file: job.file.name, error: String(err) })
+    throw Object.assign(new Error('Не удаётся прочитать файл. Если это папка, сожмите её в ZIP'), { fatal: true })
+  })
+  const bytes = new Uint8Array(buffer)
+  try {
+    await send(route, `api/items/${job.id}/chunks/${first}?sum=${checksum(bytes)}`, bytes, (part) => job.sent.set(first, part * bytes.length))
+    for (const n of run) job.done.add(n)
+  } finally {
+    job.sent.delete(first)
+  }
+}
+
+/** Проверяет, какие запросы доходят до сервера целыми, и выбирает самый крупный. */
+async function findRoute(limit = Infinity) {
+  const log = []
+  const works = async (way, size) => {
+    const bytes = new Uint8Array(size)
+    for (let i = 0; i < size; i += 65536) crypto.getRandomValues(bytes.subarray(i, i + 65536))
+    try {
+      const reply = await send(way, 'api/probe', bytes, () => {}, 15_000)
+      const ok = reply.size === size && reply.sum === checksum(bytes)
+      log.push([way.method, way.json ? 'json' : 'raw', size / KB, ok ? 'ok' : 'данные изменились'])
+      return ok
+    } catch (err) {
+      log.push([way.method, way.json ? 'json' : 'raw', size / KB, err.message])
+      return false
+    }
+  }
+  for (;;) {
+    for (const way of WAYS) {
+      let size = 64 * KB
+      if (!(await works(way, size))) continue
+      for (const next of SIZES) {
+        if (next > limit || !(await works(way, next))) break
+        size = next
+      }
+      report({ event: 'route', log })
+      return { ...way, size }
+    }
+    report({ event: 'route', log })
+    if (log.length >= WAYS.length * 3) {
+      throw new Error(`Превью не пропускает файлы (${log.slice(-WAYS.length).map((l) => l[3]).join('; ')})`)
+    }
+    await sleep(3000)
+  }
+}
+
+function report(data) {
+  api('POST', 'api/log', data).catch(() => {})
+}
+
+// Та же сумма FNV-1a считается на сервере.
+function checksum(bytes) {
+  let h = 0x811c9dc5
+  for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 0x01000193)
+  return h >>> 0
+}
+
+function toBase64(bytes) {
+  let text = ''
+  for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768))
+  return btoa(text)
+}
+
+function send(way, url, bytes, onPart, stall = STALL_MS) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    let timer
+    const alive = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => xhr.abort(), stall)
+    }
+    xhr.open(way.method, url)
+    xhr.setRequestHeader('content-type', way.json ? 'application/json' : 'application/octet-stream')
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onPart(e.loaded / e.total)
+      alive()
+    }
+    xhr.onloadend = () => {
+      clearTimeout(timer)
+      let reply
+      try { reply = JSON.parse(xhr.responseText) } catch {}
+      if (xhr.status === 200 && reply) return resolve(reply)
+      const message = reply?.error ?? (xhr.status ? `ошибка ${xhr.status}: ${xhr.responseText.slice(0, 120)}` : 'соединение оборвалось')
+      // 404 от нашего сервера значит, что загрузку удалили. Остальные ошибки может давать прокси, их повторяем.
+      reject(Object.assign(new Error(message), { fatal: xhr.status === 404 && Boolean(reply?.error) }))
+    }
+    alive()
+    // Blob, а не ArrayBuffer: Chrome передаёт его в десятки раз быстрее.
+    xhr.send(way.json ? JSON.stringify({ data: toBase64(bytes) }) : new Blob([bytes]))
+  })
+}
+
+function sentBytes(job) {
+  let sum = 0
+  for (const n of job.done) sum += Math.min(job.chunk, job.file.size - n * job.chunk)
+  for (const [n, sent] of job.sent) if (!job.done.has(n)) sum += sent
+  return sum
+}
+
+function speed(job, sent) {
+  const now = performance.now()
+  job.samples.push([now, sent])
+  while (job.samples.length > 2 && now - job.samples[0][0] > 10_000) job.samples.shift()
+  const [t, s] = job.samples[0]
+  return now - t > 1500 ? Math.max(0, ((sent - s) * 1000) / (now - t)) : 0
+}
+
+// ---------- список ----------
+
+function describe(item) {
+  const job = local.get(item.id)
+  if (item.status === 'uploading') {
+    const sent = job ? sentBytes(job) : item.uploaded
+    const progress = (sent / item.size) * 100
+    const amount = `${bytes(sent)} из ${bytes(item.size)}`
+    if (!job) return { text: `Прервано на ${num(progress, 0)}%. Выберите этот файл ещё раз, чтобы продолжить`, progress }
+    if (job.state === 'failed') return { text: `${job.error}. ${amount}`, kind: 'error', progress }
+    if (job.state === 'queued') return { text: `В очереди, ${bytes(item.size)}`, progress }
+    if (job.state === 'probing') return { text: 'Проверяю, что пропускает превью', progress }
+    if (job.offline) return { text: `Нет связи, повторяю. ${amount}`, progress }
+    const rate = speed(job, sent)
+    const eta = rate > 0 ? `, ${bytes(rate)}/с, осталось ${duration((item.size - sent) / rate)}` : ''
+    return { text: `${amount}${eta}`, progress }
+  }
+  if (item.status === 'waiting') return { text: `Загружен, ${bytes(item.size)}. Жду остальные части архива` }
+  if (item.status === 'queued') return { text: 'Загружен, скоро начну распаковку' }
+  if (item.status === 'unpacking') return { text: `Распаковываю, ${item.progress ?? 0}%`, progress: item.progress ?? 0 }
+  if (item.status === 'error') return { text: item.error, kind: 'error' }
+  const c = item.contents
+  const parts = [`файлов: ${num(c.files, 0)}`]
+  if (c.models) parts.push(`моделей: ${num(c.models, 0)}`)
+  if (c.textures) parts.push(`текстур: ${num(c.textures, 0)}`)
+  if (c.audio) parts.push(`звуков: ${num(c.audio, 0)}`)
+  return { text: `Готово, ${bytes(c.bytes)}, ${parts.join(', ')}`, kind: 'done' }
+}
+
+function createRow(id) {
+  const el = $('row').content.firstElementChild.cloneNode(true)
+  const del = el.querySelector('.delete')
+  let armed
+  del.onclick = async () => {
+    if (!armed) {
+      del.textContent = 'Точно удалить?'
+      del.classList.add('sure')
+      armed = setTimeout(disarm, 4000)
+      return
+    }
+    disarm()
+    const job = local.get(id)
+    if (job) job.cancelled = true
+    try {
+      await api('DELETE', `api/items/${id}`)
+      local.delete(id)
+    } catch (err) {
+      notice(err.message)
+    }
+    refresh()
+  }
+  const disarm = () => {
+    clearTimeout(armed)
+    armed = undefined
+    del.textContent = 'Удалить'
+    del.classList.remove('sure')
+  }
+  const form = el.querySelector('form')
+  form.onsubmit = async (e) => {
+    e.preventDefault()
+    const input = form.querySelector('input')
+    await api('POST', `api/items/${id}/unpack`, { password: input.value }).catch((err) => notice(err.message))
+    input.value = ''
+    refresh()
+  }
+  return el
+}
+
+function render() {
+  for (const [id, el] of rows) {
+    if (!items.some((i) => i.id === id)) {
+      el.remove()
+      rows.delete(id)
+    }
+  }
+  items.forEach((item, index) => {
+    let el = rows.get(item.id)
+    if (!el) rows.set(item.id, (el = createRow(item.id)))
+    if ($('list').children[index] !== el) $('list').insertBefore(el, $('list').children[index] ?? null)
+    const { text, kind = '', progress } = describe(item)
+    el.querySelector('.name').textContent = item.name
+    const status = el.querySelector('.status')
+    status.textContent = text
+    status.className = `status ${kind}`
+    const bar = el.querySelector('progress')
+    bar.hidden = progress === undefined
+    bar.value = progress ?? 0
+    bar.setAttribute('aria-label', item.name)
+    el.querySelector('.delete').hidden = ['queued', 'unpacking'].includes(item.status)
+    const form = el.querySelector('form')
+    form.hidden = item.status !== 'error'
+    form.querySelector('input').hidden = !item.needsPassword
+    form.querySelector('button').textContent = item.needsPassword ? 'Распаковать' : 'Попробовать снова'
+  })
+}
+
+async function refresh() {
+  try {
+    const data = await api('GET', 'api/items')
+    items = data.items
+    $('free').textContent = `Свободно ${bytes(data.free)}`
+  } catch {
+    $('free').textContent = 'Нет связи с сервером'
+  }
+  render()
+}
+
+$('picker').onchange = (e) => {
+  addFiles([...e.target.files])
+  e.target.value = ''
+}
+addEventListener('dragover', (e) => {
+  e.preventDefault()
+  $('drop').classList.add('over')
+})
+addEventListener('dragleave', (e) => {
+  if (!e.relatedTarget) $('drop').classList.remove('over')
+})
+addEventListener('drop', (e) => {
+  e.preventDefault()
+  $('drop').classList.remove('over')
+  addFiles([...e.dataTransfer.files])
+})
+addEventListener('beforeunload', (e) => {
+  if ([...local.values()].some((job) => job.state !== 'failed')) e.preventDefault()
+})
+
+// Проверяем путь сразу, чтобы первая загрузка началась без задержки.
+firstProbe = findRoute()
+firstProbe.catch((err) => notice(err.message)).finally(() => (firstProbe = undefined))
+
+refresh()
+setInterval(refresh, 1500)
+</script>
+</body>
+</html>
