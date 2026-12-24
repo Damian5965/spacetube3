@@ -3,7 +3,9 @@ import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'; import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { NOISE } from './gfx.js'
 const VS = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', V3 = () => new THREE.Vector3(), V4 = () => new THREE.Vector4()
-const POS = 'uniform sampler2D tD;uniform mat4 iP;vec3 vp(vec2 q){vec4 p=iP*vec4(vec3(q,texture2D(tD,q).r)*2.-1.,1.);return p.xyz/p.w;}float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}'
+// Битый пиксель (NaN, а после MSAA и 65504) свечение размазывает на пол-экрана: всё выше 1000 заменяем нулём. По битам, потому что isnan драйвер вправе выбросить
+const OK = 'float num(float x){return (floatBitsToUint(x)&0x7fffffffu)>0x447a0000u?0.:x;}vec3 ok(vec3 c){return vec3(num(c.r),num(c.g),num(c.b));}'
+const POS = OK + 'uniform sampler2D tD;uniform mat4 iP;vec3 vp(vec2 q){vec4 p=iP*vec4(vec3(q,texture2D(tD,q).r)*2.-1.,1.);return p.xyz/p.w;}float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}'
 const NL = 8, NW = 4, NH = 3, FAR = 46
 // Свет сквозь вентилятор: точка освещена, если луч к прожектору прошёл между лопастями. fan: центр и угол, fan2: оси диска и число лопастей
 const FAN = 'float fanS(vec3 q){vec3 n=cross(fan2[0],fan2[1]),l=fanL.xyz-q;float a=dot(fan.xyz-q,n),b=dot(l,n);if(b*a<0.||abs(a)>abs(b))return 0.;vec3 h=q+l*(a/b)-fan.xyz;float r=length(h);if(r>5.8)return 0.;float w=atan(dot(h,fan2[0]),-dot(h,fan2[1]))-fan.w,m=fan2[2].x,k=abs(fract(w*m/6.28318+.5)-.5)*2.;float d=length(l);return smoothstep(.30,.42,k)*smoothstep(1.15,1.4,r)*smoothstep(5.8,5.5,r)*fanL.w/(1.+d*d*.006);}'
@@ -28,7 +30,7 @@ void main(){float z=texture2D(tD,u).r;if(z>=.99999){gl_FragColor=vec4(0.,0.,0.,1
   if(dot(R,n)>.02){float s=.12+zz*.012,k=s*(.4+j);vec3 q;vec2 h;float hit=0.;int it=0;for(int i=0;i<STEPS;i++){it=i;q=p+n*.03+R*k;if(q.z>-.15)break;vec4 c=P*vec4(q,1.);h=c.xy/c.w*.5+.5;if(h.x<0.||h.x>1.||h.y<0.||h.y>1.)break;float d=vp(h).z-q.z;if(d>.02&&d<s*2.2+.25){hit=1.;break;}s*=1.16;k+=s;}
    if(hit>0.){float a=k-s,bb=k;for(int i=0;i<4;i++){float md=(a+bb)*.5;q=p+n*.03+R*md;vec4 c=P*vec4(q,1.);h=c.xy/c.w*.5+.5;if(vp(h).z>q.z)bb=md;else a=md;}
     vec2 ed=smoothstep(vec2(0.),vec2(.12),h)*smoothstep(vec2(1.),vec2(.88),h);o=min(texture2D(tC,h).rgb,vec3(2.4))*rf*F*ed.x*ed.y*(1.-float(it)/float(STEPS)*.6)*smoothstep(48.,30.,zz);}}}
- gl_FragColor=vec4(max(o,vec3(0.)),ao);}`, { STEPS: 26 })
+ gl_FragColor=vec4(max(ok(o),vec3(0.)),num(ao));}`, { STEPS: 26 })
     const arr = (n, f) => Array.from({ length: n }, f)
     // Объёмный туман: луч идёт сквозь облако плотности, на каждом шаге собирает свет ламп, вспышек и прожектора за вентилятором
     const L = { value: arr(NL, V4) }, K = { value: arr(NL, V3) }, iV = { value: camera.matrixWorld }, F = (this.F = { fv: { value: new THREE.Vector4(0, 0, 0.16, 0.3) }, amb: { value: 0.5 }, fc: { value: new THREE.Color() }, Ax: { value: arr(9, V3) }, T0: { value: V3() }, caus: { value: 0 }, fan: { value: V4() }, fan2: { value: arr(3, V3) }, fanL: { value: V4() }, fanC: { value: new THREE.Color() } })
@@ -39,14 +41,14 @@ void main(){vec3 p=vp(u),d=normalize(p),ro=iV[3].xyz,wd=mat3(iV)*d;float D=min(l
   for(int m=0;m<${NL};m++){if(L[m].w<=0.)continue;vec3 e=L[m].xyz-v;float r2=dot(e,e);float c=dot(e,d)/sqrt(r2+.01);l+=K[m]*L[m].w*.11*(.7+.5*c*c)/(r2+1.6)*smoothstep(620.,60.,r2);}
   if(fan.w!=0.)l+=fanC*fanS(q)*.9;
   float a=exp(-k*dt);g+=tr*(1.-a)*l;tr*=a;if(tr<.02)break;}
- gl_FragColor=vec4(min(g,vec3(6.)),tr);}`, { STEPS: 22 })
+ gl_FragColor=vec4(min(ok(g),vec3(6.)),num(tr));}`, { STEPS: 22 })
     this.mC = mat({ tC: { value: this.main.texture }, tH: { value: this.half.texture }, tV: { value: this.vrt.texture }, tD: { value: D }, iP, T, px, on: { value: 1 }, vol: { value: 1 }, L, K, iV, ...F }, `uniform sampler2D tC,tH,tV;uniform float on,vol,T,caus;uniform vec4 fv,fan,fanL;uniform vec3 fan2[3],fanC;uniform vec2 px;uniform vec4 L[${NL}];uniform vec3 K[${NL}];uniform mat4 iV;varying vec2 u;${POS}${NOISE}${FAN}
 float cau(vec2 p){float a=0.,s=1.;for(int i=0;i<3;i++){p+=vec2(sin(p.y*1.7+T*.9),cos(p.x*1.6-T*.8))*.55;a+=1./(.35+abs(sin(p.x*1.3+p.y*.7+T*.6))*7.)*s;s*=.6;p*=1.45;}return a*a*.13;}
-void main(){vec3 c=texture2D(tC,u).rgb,p=vp(u);float zz=-p.z;vec4 fg=vec4(0.,0.,0.,1.);if(on>.5||fv.x>0.){vec4 s=vec4(0.);fg=vec4(0.);float w=0.;for(int i=0;i<12;i++){float a=float(i)*2.4,f=sqrt((float(i)+.5)/12.);vec2 q=u+vec2(cos(a),sin(a))*f*px*4.2;float d=abs(max(vp(q).z,-60.)+min(zz,60.));float k=1./(1.+d*d*60./(1.+zz*.3))+.002;s+=texture2D(tH,q)*k;fg+=texture2D(tV,q)*k;w+=k;}s/=w;fg/=w;if(on<.5)s=vec4(0.,0.,0.,1.);if(fv.x<=0.)fg=vec4(0.,0.,0.,1.);float lm=dot(c,vec3(.3,.6,.1));c*=mix(s.a*s.a,1.,smoothstep(.9,2.6,lm));c+=s.rgb;}
+void main(){vec3 c=ok(texture2D(tC,u).rgb),p=vp(u);float zz=-p.z;vec4 fg=vec4(0.,0.,0.,1.);if(on>.5||fv.x>0.){vec4 s=vec4(0.);fg=vec4(0.);float w=0.;for(int i=0;i<12;i++){float a=float(i)*2.4,f=sqrt((float(i)+.5)/12.);vec2 q=u+vec2(cos(a),sin(a))*f*px*4.2;float d=abs(max(vp(q).z,-60.)+min(zz,60.));float k=1./(1.+d*d*60./(1.+zz*.3))+.002;s+=texture2D(tH,q)*k;fg+=texture2D(tV,q)*k;w+=k;}s/=w;fg/=w;if(on<.5)s=vec4(0.,0.,0.,1.);if(fv.x<=0.)fg=vec4(0.,0.,0.,1.);float lm=dot(c,vec3(.3,.6,.1));c*=mix(s.a*s.a,1.,smoothstep(.9,2.6,lm));c+=s.rgb;}
  vec3 wp=iV[3].xyz+mat3(iV)*p;if(caus>0.&&zz<60.)c*=1.+caus*(cau(wp.xz*.55+wp.y*.3)-.25)*1.5;if(fan.w!=0.&&zz<70.)c*=1.+fanC*fanS(wp)*4.5;
  float D=min(length(p),70.);vec3 d=normalize(p),g=vec3(0.);for(int i=0;i<${NL};i++){if(L[i].w<=0.)continue;float b=dot(L[i].xyz,d),h=sqrt(max(dot(L[i].xyz,L[i].xyz)-b*b,0.)+.35);g+=K[i]*L[i].w*(atan((D-b)/h)+atan(b/h))/h;}
  vec3 wd=mat3(iV)*d,ro=iV[3].xyz;float n=0.;for(int i=1;i<4;i++){vec3 q=ro+wd*min(D,float(i)*4.5);n+=nn(q.xz*.42+vec2(T*.12,q.y*.5))+.5*nn(q.xy*.9-vec2(T*.2,q.z*.4));}n=.45+n*.28;
- c+=g*vol*.0042*n;c=c*fg.a+fg.rgb;gl_FragColor=vec4(min(c,vec3(60.)),1.);}`)
+ c+=g*vol*.0042*n;c=c*fg.a+fg.rgb;gl_FragColor=vec4(min(ok(c),vec3(60.)),1.);}`)
     this.mF = mat({ tC: { value: this.comp.texture }, tB: { value: null }, tB2: { value: null }, tD: { value: D }, iP, T, px, RP: { value: new THREE.Matrix4() }, mb: { value: 0 }, dof: { value: 0 }, focus: { value: 3 }, hurt: { value: 0 }, sp: { value: 0 }, low: { value: 0 }, heat: { value: 0 }, flash: { value: 0 }, asp: { value: 1 }, expo: { value: 0.98 }, bars: { value: 0 }, frost: { value: 0 }, fade: { value: 0 }, sh: { value: new THREE.Color(0, 0, 0) }, hi: { value: new THREE.Color(1, 1, 1) }, sat: { value: 1 }, W: { value: arr(NW, V4) }, H: { value: arr(NH, V4) } }, `uniform sampler2D tC,tB,tB2;uniform mat4 RP;uniform float bars,frost,fade,T,mb,dof,focus,hurt,sp,low,heat,flash,asp,expo,sat;uniform vec2 px;uniform vec3 sh,hi;uniform vec4 W[${NW}],H[${NH}];varying vec2 u;${POS}${NOISE}
 vec3 aces(vec3 c){const mat3 A=mat3(.59719,.076,.0284,.35458,.90834,.13383,.04823,.01566,.83777),B=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);c=A*(c*expo/.6);c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.432951)+.238081);return clamp(B*c,0.,1.);}
 void main(){vec2 q=u,d=u-.5;float dark=0.;vec3 rim=vec3(0.);

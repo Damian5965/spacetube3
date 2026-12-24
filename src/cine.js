@@ -37,7 +37,7 @@ vec2 per(float n){return vec2(u.x*n,(z+sc)*.12);}
 float pn(float n,float s,float o){vec2 a=vec2(u.x*n,(z+sc)*s+o),b=vec2((u.x-1.)*n,(z+sc)*s+o);return mix(fb(a),fb(b),smoothstep(.8,1.,u.x));}
 void main(){vec3 c=vec3(0.);float f=exp(-abs(z)*.021);
  if(mode==0){float n=pn(9.,.11,0.),m=pn(26.,.32,T*.4);float cr=smoothstep(.09,.0,abs(n-.5+.12*(m-.5)));float rib=smoothstep(.42,.5,abs(fract((z+sc)*.125)-.5));c=mix(vec3(.02,.014,.013),vec3(.055,.03,.022),m)+c1*cr*(.5+m)*1.05+c2*smoothstep(.5,.8,n)*.7;c*=1.-rib*.8;}
- else if(mode==1){float a=pn(10.,.09,T*.3),b=pn(23.,.2,-T*.5);float w=pow(1.-abs(a-b)*1.5,9.);c=mix(c2*.35,c1*.32,a)+c1*w*.38+vec3(.7,1.,1.)*pow(w,4.)*.28;}
+ else if(mode==1){float a=pn(10.,.09,T*.3),b=pn(23.,.2,-T*.5);float w=pow(max(0.,1.-abs(a-b)*1.5),9.);c=mix(c2*.35,c1*.32,a)+c1*w*.38+vec3(.7,1.,1.)*pow(max(0.,w),4.)*.28;}
  else if(mode==2){float cx=floor(u.x*90.),r=hh(vec2(cx,3.)),sp=sc*(.35+r*1.3)+z,cy=floor(sp*1.5),h=hh(vec2(cx,cy));vec2 q=vec2(fract(u.x*90.),fract(sp*1.5));float g=step(.55,h)*step(.35,r)*smoothstep(.15,.3,q.x)*smoothstep(.85,.7,q.x)*smoothstep(.12,.3,q.y)*smoothstep(.88,.7,q.y);float tr=pow(fract(sp*.021+r*7.),5.);c=mix(c1,c2,step(.93,r))*g*(.10+tr*1.25);float gr=smoothstep(.985,1.,fract(u.x*18.))+smoothstep(.96,1.,fract((z+sc)*.1));c+=c1*gr*.09;}
  else{float a=u.x*6.2832;float n=pn(7.,.035,z*.03+T*.2),m=pn(19.,.07,-T*.5);vec2 q=vec2(fract(u.x+z*.006+T*.03),(z+sc)*.035);float s=pow(max(0.,1.-abs(fb(vec2(sin(a+z*.05)*3.+4.,q.y*2.+cos(a+z*.05)*2.))-.5)*5.),3.);c=mix(c2*.22,c1*.55,smoothstep(.45,.75,n))*m*1.2+mix(c2,c1,m)*s*.75;float st=step(.985,hh(floor(vec2(u.x*220.,(z+sc)*.7))));c+=vec3(1.)*st*.5;}
  gl_FragColor=vec4(c*f*k,1.);}` })
