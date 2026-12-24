@@ -1,6 +1,6 @@
 // Отсеки второй версии: «Плавильня», «Оранжерея», «Разлом», «Сингулярность», а также лава, огнемёты, лучи света, искры.
 import * as THREE from 'three'
-import { A, parts } from './assets.js'; import { Builder, onWall } from './builder.js'; import { SECTORS, THEMES, HOLES } from './level.js'
+import { A, parts } from './assets.js'; import { Builder, onWall } from './builder.js'; import { SECTORS, THEMES, HOLES, loud } from './level.js'
 import { R, LEN, S3, point, radial, center, surfaceQuat, wrap, rng, clamp, rand } from './path.js'
 import { TIME, refl, glowMask, shader } from './gfx.js'
 const C = (h, k = 1) => new THREE.Color(h).multiplyScalar(k), D = Math.PI / 180, v = new THREE.Vector3(), v2 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
@@ -57,7 +57,7 @@ export const extra = {
       for (const a of [22, 112, 202, 292]) if (!b.inHole(a * D, s + 1) && !b.inHole(a * D, s + 5) && !inLava(a * D, s + 3)) { for (const o of [-0.16, 0.16]) b.add(M.pipe, new THREE.CylinderGeometry(0.11, 0.11, L, 12).rotateX(Math.PI / 2), onWall(a * D + o / R * 1.6, 0.13, 0, 1, L / 2), s); b.add(M.dark, box, onWall(a * D, 0.12, 0, 1, 1.4).multiply(new THREE.Matrix4().makeScale(0.8, 0.3, 0.5)), s); b.add(M.lamp, box, onWall(a * D, 0.28, 0, 1, 1.4).multiply(new THREE.Matrix4().makeScale(0.4, 0.05, 0.2)), s) }
       if (n % 3 === 2) b.flush()
     } b.flush()
-    this.lava = []; for (const [s0, s1, a, w] of LAVA) { const c = a * D; b.patch(this.lavaM, s0, s1, c - w, c + w, 5.965, 2, 0, 0, 0, (q, s) => 0.02 * Math.sin(s * 2 + q * 8)); for (const s of [s0, s1]) b.ring(M.hazard, s, [[-0.2, 6.02], [-0.2, 5.84], [0.2, 5.84], [0.2, 6.02]], 14, 0.7, c - w - 0.03, c + w + 0.03); for (const o of [-1, 1]) for (let s = s0; s < s1 - 0.1; s += 2) b.add(M.metal, box, onWall(c + o * (w + 0.02), 0.08, 0, 1, 1).multiply(new THREE.Matrix4().makeScale(0.22, 0.2, 2.02)), s, false, 0.4); this.lava.push({ s0, s1, a: wrap(c), w }) } b.flush()
+    this.lava = []; for (const [s0, s1, a, w] of LAVA.filter(loud)) { const c = a * D; b.patch(this.lavaM, s0, s1, c - w, c + w, 5.965, 2, 0, 0, 0, (q, s) => 0.02 * Math.sin(s * 2 + q * 8)); for (const s of [s0, s1]) b.ring(M.hazard, s, [[-0.2, 6.02], [-0.2, 5.84], [0.2, 5.84], [0.2, 6.02]], 14, 0.7, c - w - 0.03, c + w + 0.03); for (const o of [-1, 1]) for (let s = s0; s < s1 - 0.1; s += 2) b.add(M.metal, box, onWall(c + o * (w + 0.02), 0.08, 0, 1, 1).multiply(new THREE.Matrix4().makeScale(0.22, 0.2, 2.02)), s, false, 0.4); this.lava.push({ s0, s1, a: wrap(c), w }) } b.flush()
     // левитирующий расплав в магнитных кольцах
     for (const s of [348, 396, 442].map(S3)) { const g = new THREE.Group(), blob = new THREE.Mesh(new THREE.SphereGeometry(0.85, 40, 28), this.lavaM); blob.geometry.attributes.uv.array.forEach((q, i, A) => (A[i] = q * 4)); g.add(blob); const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.fx.soft, color: C(0xff6a1a, 0.38), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); h.scale.setScalar(6.5); g.add(h); for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(1.35 + i * 0.22, 0.05, 8, 60), i === 1 ? M.lamp : M.pipe); g.add(t); this.spin.push({ o: t, kind: 'gyro', s, w: 0.7 + i * 0.5, i }) } center(s, g.position); g.userData = { s0: s, s1: s }; this.scene.add(g); this.chunksExtra.push(g); this.spin.push({ o: blob, kind: 'spin', s, w: 0.3 }) }
     this.crates(b, x, [[24, 30], [52, -45], [70, -10], [97, 170], [128, -30], [142, 60]])
@@ -86,7 +86,7 @@ export const extra = {
     this.crates(b, x, [[16, 45], [30, -120], [58, 180], [66, 20], [96, -60]])
   },
   addJets() {
-    this.jets = []; this.lava ??= []; for (const [s, a, ph] of JETS) { const th = SECTORS.find((x) => s < x.s1).theme, M = this.mats[th], k = { value: 0 }, g = new THREE.Group(); point(s, a * D, 0, g.position); surfaceQuat(s, a * D, g.quaternion); const n = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.62, 0.34, 20, 1), M.metal), h = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.06, 8, 28).rotateX(Math.PI / 2).translate(0, 0.18, 0), M.lamp); g.add(n, h)
+    this.jets = []; this.lava ??= []; for (const [s, a, ph] of JETS.filter(loud)) { const th = SECTORS.find((x) => s < x.s1).theme, M = this.mats[th], k = { value: 0 }, g = new THREE.Group(); point(s, a * D, 0, g.position); surfaceQuat(s, a * D, g.quaternion); const n = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.62, 0.34, 20, 1), M.metal), h = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.06, 8, 28).rotateX(Math.PI / 2).translate(0, 0.18, 0), M.lamp); g.add(n, h)
       const fg = new THREE.CylinderGeometry(1.15, 0.3, 5.2, 20, 12, true).translate(0, 2.7, 0), f = new THREE.Mesh(fg, this.fire(k, th === 'aqua')), f2 = new THREE.Mesh(fg, f.material); f2.scale.set(0.55, 0.85, 0.55); f.renderOrder = f2.renderOrder = 5; g.add(f, f2); g.userData = { s0: s, s1: s }; this.scene.add(g); this.chunksExtra.push(g); this.jets.push({ s, a: wrap(a * D), ph, k, f, f2, on: 0, wet: th === 'aqua', col: th === 'aqua' ? 0x60c8d8 : 0xff7a20, pos: point(s, a * D, 1.6) }) }
   },
   updateExtra(dt, t, s, cam) {

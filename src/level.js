@@ -3,27 +3,27 @@ import * as THREE from 'three'
 import { breaches } from './breach.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { A, parts, canvasTex } from './assets.js'; import { Builder, onWall } from './builder.js'
-import { R, NEW, S3, point, radial, center, tangent, surfaceQuat, axes, wrap, rng, clamp } from './path.js'
+import { deck } from './deck.js'; import { ZONE, R, NEW, S3, point, radial, center, tangent, surfaceQuat, axes, wrap, rng, clamp } from './path.js'
 import { extra } from './sectors2.js'; import { extra3 } from './sectors3.js'; import { refl, shader } from './gfx.js'
 const C = (h, k = 1) => new THREE.Color(h).multiplyScalar(k), D = Math.PI / 180
 // Координаты первой версии (5 отсеков) → новая труба, где между ними вставлены «Плавильня» и «Оранжерея».
 export const sh = (s) => S3(s < 308 ? s : s < 460 ? s + 156 : s + 308)
 const OLD = [
-  { id: 'dock', name: 'Янтарный шлюз', sub: 'обзорная галерея', s0: 0, s1: 152, theme: 'amber', space: 'day', pylons: [[62, 90], [104, -120], [136, 180]], bpm: 92, foes: ['runner', 'runner'] },
-  { id: 'main', name: 'Магистраль Д-7', sub: 'промышленный тоннель', s0: 152, s1: 308, theme: 'industrial', space: 'off', pylons: [[206, 180], [252, 90], [290, -90]], bpm: 104, foes: ['runner', 'trooper', 'runner'], gun: 4 },
-  { id: 'forge', name: 'Плавильня', sub: 'не наступай в металл', s0: 308, s1: 464, theme: 'forge', space: 'off', pylons: [[358, 140], [404, -60], [446, 180]], bpm: 110, foes: ['runner', 'trooper', 'runner'], gun: 5 },
-  { id: 'club', name: 'Клуб «Невесомость»', sub: 'гости не расходятся', s0: 464, s1: 616, theme: 'neon', space: 'night', pylons: [[518, 180], [558, -100], [600, 70]], bpm: 118, foes: ['drone', 'runner', 'drone'] },
-  { id: 'bio', name: 'Оранжерея', sub: 'оно проросло', s0: 616, s1: 768, theme: 'bio', space: 'day', pylons: [[668, -140], [712, 80], [750, 180]], bpm: 96, foes: ['spitter', 'runner', 'spitter'], gun: 6 },
-  { id: 'cryo', name: 'Криосектор', sub: '−196 °C', s0: 768, s1: 920, theme: 'ice', space: 'off', pylons: [[816, 120], [864, 180], [902, -80]], bpm: 88, foes: ['trooper', 'monster'] },
-  { id: 'core', name: 'Реактор', sub: 'логово Стража', s0: 920, s1: 1034, theme: 'core', space: 'off', pylons: [[956, 0], [972, 120], [988, -120]], bpm: 132, foes: ['drone', 'drone'], boss: 'boss' },
-  { id: 'rift', name: 'Разлом', sub: 'под ногами горизонт событий', s0: 1034, s1: 1186, theme: 'rift', space: 'hole', pylons: [[1078, 0], [1122, 120], [1166, -90]], bpm: 100, foes: ['drone', 'trooper', 'drone'] },
-  { id: 'void', name: 'Сингулярность', sub: 'сердце станции', s0: 1186, s1: 1316, theme: 'void', space: 'hole', pylons: [], bpm: 140, foes: [], boss: 'heart' },
+  { id: 'dock', name: 'Янтарный шлюз', sub: 'обзорная галерея', s0: 0, s1: 152, theme: 'amber', space: 'day', pylons: [[62, 90], [104, -120], [136, 180]], bpm: 92 },
+  { id: 'main', name: 'Магистраль Д-7', sub: 'промышленный тоннель', s0: 152, s1: 308, theme: 'industrial', space: 'off', pylons: [[206, 180], [252, 90], [290, -90]], bpm: 104, gun: 4 },
+  { id: 'forge', name: 'Плавильня', sub: 'не наступай в металл', s0: 308, s1: 464, theme: 'forge', space: 'off', pylons: [[358, 140], [404, -60], [446, 180]], bpm: 110, gun: 5 },
+  { id: 'club', name: 'Клуб «Невесомость»', sub: 'гости не расходятся', s0: 464, s1: 616, theme: 'neon', space: 'night', pylons: [[518, 180], [558, -100], [600, 70]], bpm: 118 },
+  { id: 'bio', name: 'Оранжерея', sub: 'оно проросло', s0: 616, s1: 768, theme: 'bio', space: 'day', pylons: [[668, -140], [712, 80], [750, 180]], bpm: 96, gun: 6 },
+  { id: 'cryo', name: 'Криосектор', sub: '−196 °C', s0: 768, s1: 920, theme: 'ice', space: 'off', pylons: [[816, 120], [864, 180], [902, -80]], bpm: 88 },
+  { id: 'core', name: 'Реактор', sub: 'логово Стража', s0: 920, s1: 1034, theme: 'core', space: 'off', pylons: [[956, 0], [972, 120], [988, -120]], bpm: 132, boss: 'boss' },
+  { id: 'rift', name: 'Разлом', sub: 'под ногами горизонт событий', s0: 1034, s1: 1186, theme: 'rift', space: 'hole', pylons: [[1078, 0], [1122, 120], [1166, -90]], bpm: 100 },
+  { id: 'void', name: 'Сингулярность', sub: 'сердце станции', s0: 1186, s1: 1316, theme: 'void', space: 'hole', pylons: [], bpm: 140, boss: 'heart' },
 ]
 // Новые отсеки третьей версии; координаты внутри них считаются от начала отсека.
 const FRESH = {
-  forge: { id: 'mist', name: 'Турбина', sub: 'вентиляционная шахта, видимость ноль', theme: 'mist', space: 'off', pylons: [[44, 130], [84, -70], [116, 180]], bpm: 84, foes: ['trooper', 'monster', 'runner'] },
-  bio: { id: 'aqua', name: 'Резервуар', sub: 'четыре миллиона тонн воды за стеклом', theme: 'aqua', space: 'off', pylons: [[46, -90], [88, 120], [122, 180]], bpm: 90, foes: ['drone', 'spitter', 'drone'] },
-  core: { id: 'data', name: 'Архив', sub: 'здесь хранится память станции', theme: 'data', space: 'off', pylons: [[42, 180], [82, 60], [124, -120]], bpm: 124, foes: ['drone', 'runner', 'drone'] },
+  forge: { id: 'mist', name: 'Турбина', sub: 'вентиляционная шахта, видимость ноль', theme: 'mist', space: 'off', pylons: [[44, 130], [84, -70], [116, 180]], bpm: 84 },
+  bio: { id: 'aqua', name: 'Резервуар', sub: 'четыре миллиона тонн воды за стеклом', theme: 'aqua', space: 'off', pylons: [[46, -90], [88, 120], [122, 180]], bpm: 90 },
+  core: { id: 'data', name: 'Архив', sub: 'здесь хранится память станции', theme: 'data', space: 'off', pylons: [[42, 180], [82, 60], [124, -120]], bpm: 124 },
 }
 export const SECTORS = OLD.flatMap((x) => { const s0 = S3(x.s0), y = { ...x, s0, s1: s0 + x.s1 - x.s0, pylons: x.pylons.map(([s, a]) => [S3(s), a]) }, f = FRESH[x.id]; return f ? [{ ...f, s0: s0 - NEW, s1: s0, pylons: f.pylons.map(([s, a]) => [s0 - NEW + s, a]) }, y] : [y] })
 SECTORS.forEach((x, i) => (x.sub = `Отсек ${i + 1} · ${x.sub}`))
@@ -61,6 +61,10 @@ export const HOLES = [
     const w = Math.PI - Math.abs(d) / 2 - 1.05, a = wrap(mid + Math.PI); if (!PY.some(([ps, pa]) => ps > z - 1.2 && ps < z + 4.2 && Math.abs(wrap(pa * D - a)) < w + 0.35)) HOLES.push({ s0: z, s1: z + 3, a, w })
   }
 }
+for (let i = HOLES.length - 1; i >= 0; i--) { const x = SECTORS.find((x) => HOLES[i].s0 < x.s1); if (HOLES[i].s0 < x.s0 + ZONE + 1.5) HOLES.splice(i, 1) } // палуба без пробоин
+/** Панорамные окна тихих палуб: по одному с каждой стороны. */
+export const winsOf = (x) => [{ s0: x.s0 + 5, s1: x.s0 + 17, a: 1.72, w: 0.66 }, { s0: x.s0 + 5, s1: x.s0 + 17, a: -1.72, w: 0.66 }]
+export const loud = (l) => { const s = Array.isArray(l) ? l[0] : l, x = sectorAt(s); return s - x.s0 > ZONE + 1 }
 export const sectorAt = (s) => SECTORS.find((x) => s < x.s1) ?? SECTORS.at(-1)
 export const inHole = (s, a, m = 0) => HOLES.find((h) => s > h.s0 + m && s < h.s1 - m && Math.abs(wrap(a - h.a)) < h.w - m / R)
 
@@ -88,10 +92,10 @@ export class Level {
     Object.assign(Level.prototype, extra, extra3) // здесь, а не при загрузке модуля: импорты взаимные
     this.env = {}; for (const k in THEMES) this.env[k] = envFor(renderer, THEMES[k])
     this.makeMaterials(); this.time = { value: 0 }; this.beat = { value: 0 }
-    this.builders = SECTORS.map((x) => { const b = new Builder(scene, HOLES); this['build_' + x.theme](b, x); return b }); this.chunks = this.builders.flatMap((b) => b.chunks)
+    this.builders = SECTORS.map((x) => { const b = new Builder(scene, HOLES, winsOf(x)); this['build_' + x.theme](b, x); return b }); this.chunks = this.builders.flatMap((b) => b.chunks)
     for (const h of HOLES) this.holeFrame(h); this.time ??= { value: 0 }; breaches(this, scene)
     SECTORS.forEach((x, i) => { x.pylons.forEach((p, j) => this.addPylon(i, p[0], p[1] * D, (i + j) % 3)); if (i < SECTORS.length - 1) this.addDoor(x.s1) })
-    this.addDoor(0, true); this.addLasers(); this.addPlates(); this.addJets(); this.addFans(); this.addGates(); this.glow(); this.finishGfx()
+    this.addDoor(0, true); this.addLasers(); this.addPlates(); this.addJets(); this.addFans(); this.addGates(); this.glow(); this.finishGfx(); this.colliders = this.colliders.filter((c) => { const x = sectorAt(c.s), d = c.s - x.s0; return !(d > 4 && d < 18 && (Math.abs(c.a) < 0.95 || Math.abs(Math.abs(c.a) - 1.72) < 0.7)) }); this.decks = SECTORS.map((x, i) => deck(this, i, x))
   }
   makeMaterials() {
     const t = A.tex, std = (o) => new THREE.MeshStandardMaterial(o); this.mats = {}; const ridge = ridgeNormal(), hz = hazardTex('#c9950f', '#17140f'), scr = A.tex.metal_n
@@ -189,7 +193,7 @@ export class Level {
     // модель целиком 114 м — режем на куски для отсечения по видимости
     const g = splitZ(m.geometry, 2), P = g.attributes.position, I = g.index, S = 7, buckets = Array.from({ length: S }, () => []); for (let i = 0; i < I.count; i += 3) buckets[clamp(Math.floor(P.getZ(I.getX(i)) / 16.3), 0, S - 1)].push(I.getX(i), I.getX(i + 1), I.getX(i + 2))
     buckets.forEach((ix, k) => {
-      const map = new Map(), sub = new THREE.BufferGeometry(), idx = ix.map((i) => { if (!map.has(i)) map.set(i, map.size); return map.get(i) }), keys = [...map.keys()]; for (const n of ['position', 'normal', 'uv']) { const at = g.attributes[n], z = at.itemSize, arr = new Float32Array(keys.length * z); keys.forEach((i, j) => { for (let c = 0; c < z; c++) arr[j * z + c] = at.array[i * z + c] }); sub.setAttribute(n, new THREE.BufferAttribute(arr, z)) } sub.setIndex(idx); b.add(mat, sub, null, x.s0)
+      const map = new Map(), sub = new THREE.BufferGeometry(), idx = ix.map((i) => { if (!map.has(i)) map.set(i, map.size); return map.get(i) }), keys = [...map.keys()]; for (const n of ['position', 'normal', 'uv']) { const at = g.attributes[n], z = at.itemSize, arr = new Float32Array(keys.length * z); keys.forEach((i, j) => { for (let c = 0; c < z; c++) arr[j * z + c] = at.array[i * z + c] }); sub.setAttribute(n, new THREE.BufferAttribute(arr, z)) } sub.setIndex(idx); b.add(mat, sub, null, x.s0, true)
       for (let z = k * 16; z < k * 16 + 16 && z < 112; z += 8) { b.ring(M.metal, x.s0 + z, [[-0.34, 6.1], [-0.34, 5.82], [-0.24, 5.72], [0.24, 5.72], [0.34, 5.82], [0.34, 6.1]], 56, 1.6); b.ring(M.red, x.s0 + z, [[0.35, 5.88], [0.39, 5.84]], 56); this.lampS(x.s0 + z + 2) } b.flush()
     })
     // Ядро реактора: сферы пользователя на оси
@@ -208,7 +212,9 @@ export class Level {
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1, 6, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: C(col, 0.8), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })); beam.scale.y = 7; g.add(beam)
     this.pylons.push({ i, s, a: wrap(a), hp: 190, max: 190, g, ring, beam, col, r: 0.95, h: 1.1, alive: true, pos: point(s, a, 1.1) }); this.collide(s, a, 0.75, 1.9); this.pylons.at(-1).col3 = this.colliders.at(-1)
   }
-  killPylon(p) { p.alive = false; p.g.children.forEach((c, j) => (c.visible = j < 1)); p.g.children[0].material.emissiveIntensity = 0; p.g.children[0].material.color.setScalar(0.25); this.fx.explode(p.pos, 1.6, p.col); this.audio.explode(1); const left = this.pylons.filter((q) => q.i === p.i && q.alive).length; if (!left && !SECTORS[p.i].boss) this.openDoor(p.i); return left }
+  killPylon(p) { p.alive = false; p.g.children.forEach((c, j) => (c.visible = j < 1)); p.g.children[0].material.emissiveIntensity = 0; p.g.children[0].material.color.setScalar(0.25); this.fx.explode(p.pos, 1.6, p.col); this.audio.explode(1); const left = this.pylons.filter((q) => q.i === p.i && q.alive).length; return left }
+  /** Узел, разбитый до гибели героини, остаётся разбитым. */
+  mutePylon(p) { p.alive = false; p.hp = 0; p.g.children.forEach((c, j) => (c.visible = j < 1)); const m = p.g.children[0].material; m.emissiveIntensity = 0; m.color.setScalar(0.25) }
   addDoor(s, start) { // ирисовая диафрагма
     const k = SECTORS.find((x) => s <= x.s1).theme, M = this.mats[k], g = new THREE.Group(), blades = []; center(s, g.position); g.quaternion.copy(surfaceQuat(s, 0)); const N = 8
     const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.absarc(0, 0, 6.3, -Math.PI / N - 0.12, Math.PI / N + 0.12); sh.lineTo(0, 0); const bg = new THREE.ExtrudeGeometry(sh, { depth: 0.22, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1, curveSegments: 6 }); const u = bg.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) / 3, u.getY(i) / 3)
@@ -263,6 +269,6 @@ export class Level {
     for (const p of this.plates) { const c = (t + p.ph) % 3.2; p.on = c < 1.5 ? 1 : c > 2.7 ? 0.25 : 0; p.u.on.value += ((p.on === 1 ? 1 : p.on ? 0.15 + 0.15 * Math.sin(t * 40) : 0) - p.u.on.value) * Math.min(1, dt * 14) }
     for (const p of this.pylons) if (p.alive) { p.ring.position.y = 0.3 + 0.9 * (0.5 + 0.5 * Math.sin(t * 2 + p.s)); p.beam.material.opacity = 0.3 + 0.2 * Math.sin(t * 9 + p.s) }
     for (const o of this.spin) { if (o.kind === 'sign') o.o.material.opacity = Math.sin(t * 31) > 0.96 ? 0.3 : 0.85 + 0.15 * this.beat.value; else if (o.kind === 'gyro') { o.o.rotation.x += o.w * dt; o.o.rotation.y += o.w * dt * 0.6 } else o.o.rotation.y += o.w * dt }
-    this.beat.value *= Math.exp(-6 * dt); this.updateExtra(dt, t, s, cam); this.updateNew(dt, t, s, cam)
+    this.beat.value *= Math.exp(-6 * dt); this.updateExtra(dt, t, s, cam); this.updateNew(dt, t, s, cam); for (const d of this.decks) d.update(dt, t, s)
   }
 }

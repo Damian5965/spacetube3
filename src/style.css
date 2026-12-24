@@ -35,3 +35,7 @@ h1{font:400 clamp(46px,8.4vw,116px)/.9 'Russo One',sans-serif;letter-spacing:-.0
 .side h3{font:400 16px/1.2 'Russo One',sans-serif;margin:16px 0 8px}.side h3:first-child{margin-top:0}.side label{display:flex;gap:9px;align-items:center;padding:4px 0;cursor:pointer}.side input{width:18px;height:18px;accent-color:var(--amber)}
 @media(max-width:900px){.adm{grid-template-columns:1fr}}
 #s-adm .btns{flex-direction:row}#s-adm h2{font-size:clamp(26px,3.4vw,42px)}
+
+.use{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);padding:8px 18px;background:#0a080ec7;font-size:17px;white-space:nowrap;opacity:0;transition:opacity .3s}.use.on{opacity:1}
+.hud .vit,.hud .radar,.hud .score,.hud .obj{transition:opacity .8s}.hud.safe .x,.hud.safe .wpn{opacity:0}.hud.sit .vit,.hud.sit .radar,.hud.sit .score,.hud.sit .obj{opacity:0}.hud:before{transition:opacity .8s}.hud.sit:before{opacity:0}
+.mk.foe path{fill:#ff4a3033;stroke:#ff4a30}

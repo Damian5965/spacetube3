@@ -85,7 +85,7 @@ export async function buildHero(src, ual, out, compress) {
   }
   const sole = { L: norm([0, -0.45, 0.72]), R: norm([0, -0.92, 0.42]) }; for (const s of 'LR') AL['foot' + s] = AL['toe' + s] = qbetween(sole[s], [0, 0, 1])
   const legH = len(sub(pos('shinL'), pos('thighL'))) + len(sub(pos('footL'), pos('shinL'))), legS = len(sub(rest.get('DEF-shin.L').p, rest.get('DEF-thigh.L').p)) + len(sub(rest.get('DEF-foot.L').p, rest.get('DEF-shin.L').p)); const k = legH * S / legS
-  const CLIPS = { Idle_Loop: 'idle', Pistol_Idle_Loop: 'aim', Walk_Loop: 'walk', Jog_Fwd_Loop: 'jog', Sprint_Loop: 'sprint', Jump_Start: 'jumpStart', Jump_Loop: 'jumpLoop', Jump_Land: 'land', Roll: 'roll', Hit_Chest: 'hit', Death01: 'death', Dance_Loop: 'dance', Swim_Idle_Loop: 'float' }
+  const CLIPS = { Idle_Loop: 'idle', Pistol_Idle_Loop: 'aim', Walk_Loop: 'walk', Jog_Fwd_Loop: 'jog', Sprint_Loop: 'sprint', Jump_Start: 'jumpStart', Jump_Loop: 'jumpLoop', Jump_Land: 'land', Roll: 'roll', Hit_Chest: 'hit', Death01: 'death', Dance_Loop: 'dance', Swim_Idle_Loop: 'float', Sitting_Idle_Loop: 'sit' }
   const FPS = 30; let floor = null
   for (const [srcName, name] of Object.entries(CLIPS)) {
     const ps = makePoser(A, srcName), F = Math.max(2, Math.round(ps.dur * FPS) + 1), T = new Float32Array(F), R = names.map(() => new Float32Array(F * 4)), H = new Float32Array(F * 3); let low = 9

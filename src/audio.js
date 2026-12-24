@@ -2,7 +2,7 @@
 // если сэмпл ещё не раскодирован, звучит простой синтез.
 import { A } from './assets.js'
 export class Audio {
-  constructor() { this.vol = +(localStorage.getItem('st6.vol') ?? 0.7); this.bpm = 100; this.intensity = 0; this.theme = 'amber' }
+  constructor() { this.vol = +(localStorage.getItem('st7.vol') ?? 0.7); this.bpm = 100; this.intensity = 0; this.theme = 'amber'; this.calm = 0; this.ck = 0 }
   start() {
     if (this.c) { this.c.resume(); return } try { this.c = new (window.AudioContext || window.webkitAudioContext)() } catch { return } const c = this.c
     this.out = c.createGain(); this.out.gain.value = this.vol; const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; this.out.connect(comp).connect(c.destination)
@@ -29,9 +29,9 @@ export class Audio {
   /** Шум уходящего воздуха у пробоины, k: 0…1. */
   hiss(k) { const c = this.c; if (!c) return; if (!this.hs) { const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = this.nb; n.loop = true; f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.7; g.gain.value = 0; n.connect(f).connect(g).connect(this.fxg); n.start(); this.hs = { f, g } } this.hs.g.gain.setTargetAtTime(k * 0.13, c.currentTime, 0.15); this.hs.f.frequency.setTargetAtTime(500 + k * 1500, c.currentTime, 0.2) }
   cut() { for (const e of this.live ?? []) { e.g.gain.setTargetAtTime(0, this.c.currentTime, 0.06); e.s.stop(this.c.currentTime + 0.4) } }
-  pump(k, t = 0.25) { if (!this.mus) return; const g = this.mus.gain, T = this.c.currentTime; g.cancelScheduledValues(T); g.setTargetAtTime(0.42 * (1 - k), T, 0.01); g.setTargetAtTime(0.42, T + 0.07, t) }
-  setVol(v) { this.vol = v; localStorage.setItem('st6.vol', v); if (this.out) for (const g of [this.out, this.master]) g.gain.setTargetAtTime(v, this.c.currentTime, 0.05) }
-  duck(p) { if (this.mus) this.mus.gain.setTargetAtTime(p ? 0.12 : 0.42, this.c.currentTime, 0.2) }
+  pump(k, t = 0.25) { if (!this.mus) return; const g = this.mus.gain, T = this.c.currentTime; g.cancelScheduledValues(T); g.setTargetAtTime(this.mv * (1 - k), T, 0.01); g.setTargetAtTime(this.mv, T + 0.07, t) }
+  setVol(v) { this.vol = v; localStorage.setItem('st7.vol', v); if (this.out) for (const g of [this.out, this.master]) g.gain.setTargetAtTime(v, this.c.currentTime, 0.05) }
+  duck(p) { if (this.mus) this.mus.gain.setTargetAtTime(p ? 0.12 : this.mv, this.c.currentTime, p ? 0.2 : 0.6) }
   tone(f0, f1, t, g, type = 'square', at = 0, dst) { const c = this.c; if (!c) return; const o = c.createOscillator(), a = c.createGain(), T = c.currentTime + at; o.type = type; o.frequency.setValueAtTime(f0, T); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), T + t); a.gain.setValueAtTime(0.0001, T); a.gain.linearRampToValueAtTime(g, T + 0.004); a.gain.exponentialRampToValueAtTime(0.0001, T + t); o.connect(a).connect(dst ?? this.fxg); o.start(T); o.stop(T + t + 0.02) }
   noise(t, g, f0, f1, q = 0.8, type = 'lowpass', at = 0, dst) { const c = this.c; if (!c) return; const n = c.createBufferSource(), a = c.createGain(), f = c.createBiquadFilter(), T = c.currentTime + at; n.buffer = this.nb; n.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, T); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), T + t); a.gain.setValueAtTime(g, T); a.gain.exponentialRampToValueAtTime(0.0001, T + t); n.connect(f).connect(a).connect(dst ?? this.fxg); n.start(T, Math.random()); n.stop(T + t + 0.02) }
   blaster() { const L = (this.side = !this.side); if (this.any('blaster', 5, 0.62, 0.035, { pan: L ? -0.16 : 0.16 })) return; const k = 0.95 + Math.random() * 0.1; this.tone(1250 * k, 170, 0.13, 0.13, 'sawtooth'); this.tone(2400 * k, 400, 0.05, 0.06); this.noise(0.05, 0.12, 6000, 1200) }
@@ -70,18 +70,24 @@ export class Audio {
   win() { [0, 4, 7, 12, 16, 19].forEach((n, i) => this.tone(262 * 2 ** (n / 12), 262 * 2 ** (n / 12), 0.7, 0.12, 'triangle', i * 0.13)) }
   /** Планировщик музыки: бас, арпеджио, ударные; плотность растёт в бою. */
   music(level) {
-    const c = this.c; if (!c || c.state !== 'running') return; if (this.next < c.currentTime - 0.3) this.next = c.currentTime + 0.05
+    const c = this.c; if (!c || c.state !== 'running') return; if (this.ck !== this.calm) { this.ck = this.calm; this.duck(false) } if (this.next < c.currentTime - 0.3) this.next = c.currentTime + 0.05
     while (this.next < c.currentTime + 0.12) {
-      const at = this.next - c.currentTime, s = this.step % 64, bar = Math.floor(s / 16), d = 60 / this.bpm / 4, I = this.intensity, club = this.theme === 'neon', core = ['core', 'void', 'forge', 'data'].includes(this.theme)
+      const at = this.next - c.currentTime, s = this.step % 64, bar = Math.floor(s / 16), d = 60 / this.bpm / 4, I = this.intensity, calm = this.calm > 0, club = this.theme === 'neon' && !calm, core = !calm && ['core', 'void', 'forge', 'data'].includes(this.theme)
       const root = { amber: 45, industrial: 43, neon: 45, ice: 40, core: 41, forge: 38, bio: 47, rift: 40, void: 36, mist: 38, aqua: 43, data: 42 }[this.theme], prog = { amber: [0, -4, 3, -2], industrial: [0, 0, 1, -2], neon: [0, -4, 3, -5], ice: [0, 5, -4, -2], core: [0, 1, 0, -2], forge: [0, 0, 3, 1], bio: [0, 5, -2, 3], rift: [0, -4, 1, -2], void: [0, 1, 3, -1], mist: [0, 1, -2, 0], aqua: [0, 5, 3, -4], data: [0, 0, 3, -2] }[this.theme][bar], hz = (n) => 440 * 2 ** ((n - 69) / 12), b = root + prog
       if (s % 16 === 0) for (const n of [12, 15 + (prog === 3 || prog === -4 ? 1 : 0), 19]) this.pad(hz(b + n), d * 16, at)
-      if (club ? s % 2 === 0 && s % 4 !== 0 : [0, 3, 6, 10, 12].includes(s % 16)) this.tone(hz(b - (s % 8 === 6 ? 0 : 12)), hz(b - 12), d * 1.7, 0.26, 'sawtooth', at, this.bassF())
-      if (!['ice', 'aqua', 'mist'].includes(this.theme) || s % 2 === 0) { const ar = [0, 7, 12, 15, 19, 15, 12, 7][(s * (club ? 3 : 1)) % 8]; if (I > 0.25 || s % 4 === 0 || club) this.tone(hz(b + 24 + ar), hz(b + 24 + ar), d * 1.5, 0.028 + I * 0.02, 'square', at, this.mus) }
-      if ((club || I > 0.3 || core) && s % 4 === 0) { this.tone(150, 38, 0.22, 0.6, 'sine', at, this.mus); if (level) setTimeout(() => (level.beat.value = 1), at * 1000) } else if (s % 4 === 0 && level) setTimeout(() => (level.beat.value = 0.5), at * 1000)
-      if ((club || I > 0.3) && s % 8 === 4) this.noise(0.16, 0.3, 4200, 900, 1, 'bandpass', at, this.mus); if ((club || I > 0.15) && s % 2 === (club ? 0 : 1)) this.noise(0.035, 0.1, 9000, 7000, 1, 'highpass', at, this.mus)
+      if (calm) this.quiet(s, b, d, at, hz, level); else if (club ? s % 2 === 0 && s % 4 !== 0 : [0, 3, 6, 10, 12].includes(s % 16)) this.tone(hz(b - (s % 8 === 6 ? 0 : 12)), hz(b - 12), d * 1.7, 0.26, 'sawtooth', at, this.bassF())
+      if (!calm) if (!['ice', 'aqua', 'mist'].includes(this.theme) || s % 2 === 0) { const ar = [0, 7, 12, 15, 19, 15, 12, 7][(s * (club ? 3 : 1)) % 8]; if (I > 0.25 || s % 4 === 0 || club) this.tone(hz(b + 24 + ar), hz(b + 24 + ar), d * 1.5, 0.028 + I * 0.02, 'square', at, this.mus) }
+      if (!calm && (club || I > 0.3 || core) && s % 4 === 0) { this.tone(150, 38, 0.22, 0.6, 'sine', at, this.mus); if (level) setTimeout(() => (level.beat.value = 1), at * 1000) } else if (!calm && s % 4 === 0 && level) setTimeout(() => (level.beat.value = 0.5), at * 1000)
+      if (!calm && (club || I > 0.3) && s % 8 === 4) this.noise(0.16, 0.3, 4200, 900, 1, 'bandpass', at, this.mus); if (!calm && (club || I > 0.15) && s % 2 === (club ? 0 : 1)) this.noise(0.035, 0.1, 9000, 7000, 1, 'highpass', at, this.mus)
       this.step++; this.next += d
     }
   }
+  /** Спокойная версия темы: без ударных, долгий бас, колокольчики с эхом. */
+  quiet(s, b, d, at, hz, level) {
+    if (s % 16 === 0) { this.tone(hz(b - 12), hz(b - 12), d * 15, 0.2, 'sine', at, this.mus); this.tone(hz(b), hz(b), d * 12, 0.05, 'triangle', at, this.mus); if (level) setTimeout(() => (level.beat.value = 0.45), at * 1000) }
+    const m = [12, -1, -1, 19, -1, -1, 24, -1, 22, -1, -1, 15, -1, 19, -1, -1][s % 16]; if (m < 0 || (s > 31 && s % 16 === 3)) return; const n = b + 12 + m + (s >= 48 && s % 16 === 6 ? 3 : 0), g = 0.075; for (let i = 0; i < 4; i++) { const t = at + i * d * 3, k = g * 0.45 ** i; this.tone(hz(n), hz(n), 1.6, k, 'sine', t, this.mus); this.tone(hz(n + 12), hz(n + 12), 0.7, k * 0.3, 'triangle', t, this.mus) }
+  }
+  get mv() { return this.calm ? 0.62 : 0.42 }
   bassF() { if (!this._bf) { this._bf = this.c.createBiquadFilter(); this._bf.type = 'lowpass'; this._bf.Q.value = 6; this._bf.connect(this.mus) } this._bf.frequency.setTargetAtTime(260 + this.intensity * 900, this.c.currentTime, 0.3); return this._bf }
   pad(f, t, at) { const c = this.c, T = c.currentTime + at, a = c.createGain(), l = c.createBiquadFilter(); l.type = 'lowpass'; l.frequency.value = 900; a.gain.setValueAtTime(0.0001, T); a.gain.linearRampToValueAtTime(0.035, T + t * 0.35); a.gain.linearRampToValueAtTime(0.0001, T + t * 1.1); l.connect(a).connect(this.mus); for (const k of [0.996, 1.004]) { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f * k; o.connect(l); o.start(T); o.stop(T + t * 1.15) } }
 }

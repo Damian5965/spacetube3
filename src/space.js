@@ -1,7 +1,10 @@
 // Космос за стеклом: звёзды, туманность, Земля из NightClub (T_BackgroundSpace), дневная планета, обломки.
 import * as THREE from 'three'
 import { A } from './assets.js'; import { shader } from './gfx.js'; import { LEN, S3, center, tangent, radial, rng } from './path.js'
+import { SECTORS } from './level.js'
 const BH = S3(1115)
+import { SIDE } from './deck.js'
+const DECK_VIEW = { 1: 'night', 2: 'day', 3: 'hole', 7: 'day', 8: 'night', 9: 'hole' }
 const NOISE = `float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float ns(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<6;i++){s+=a*ns(p);p=p*2.03+7.1;a*=.5;}return s;}`
@@ -28,7 +31,7 @@ export class Space {
       vec3 q=d+.35*vec3(fbm(d*3.),fbm(d*3.+5.),fbm(d*3.+9.));float cl=smoothstep(.47,.74,fbm(q*3.6+vec3(0,d.y*2.,0))*.75+fbm(q*13.)*.3);c=mix(c,vec3(.93,.96,1.),cl*.95);gl_FragColor=vec4(pow(c,vec3(.4545)),1.);}`)
     const atm = `uniform sampler2D t;uniform vec3 L;uniform vec3 A;uniform float k;varying vec2 vUv;varying vec3 vN,vV;`
     this.sun = new THREE.Vector3(0.45, 0.55, 0.35).normalize()
-    this.planet = new THREE.Group(); const pu = { t: { value: day }, L: { value: this.sun }, A: { value: new THREE.Color(0.25, 0.6, 1.5) }, k: { value: 1 } }
+    this.planet = new THREE.Group(); const pu = { t: { value: day }, L: { value: this.sun }, A: { value: new THREE.Color(0.25, 0.6, 1.5) }, k: { value: 1 } }; this.pu = pu
     const vs = 'varying vec2 vUv;varying vec3 vN,vV;void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vN=normalize(mat3(modelMatrix)*normal);vV=normalize(cameraPosition-w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}'
     const ball = new THREE.Mesh(new THREE.SphereGeometry(1000, 96, 64), flat(new THREE.ShaderMaterial({ uniforms: pu, vertexShader: vs, fragmentShader: atm + 'void main(){vec3 n=normalize(vN);float d=max(dot(n,L),0.);vec3 c=pow(texture2D(t,vUv).rgb,vec3(2.2));float f=pow(max(0.,1.-max(dot(n,normalize(vV)),0.)),3.);c=c*(d*1.5+.015)+A*f*(d*.9+.08);gl_FragColor=vec4(c*k,1.);}' })))
     const halo = new THREE.Mesh(new THREE.SphereGeometry(1045, 96, 64), flat(new THREE.ShaderMaterial({ uniforms: pu, side: THREE.BackSide, transparent: true, blending: THREE.AdditiveBlending, vertexShader: vs, fragmentShader: atm + 'void main(){vec3 n=normalize(vN);float r=max(dot(-n,normalize(vV)),0.);float f=smoothstep(0.,.42,r);float d=max(dot(n,L)+.25,0.);gl_FragColor=vec4(A*pow(max(0.,f),2.2)*d*1.6*k,1.);}' })))
@@ -54,12 +57,14 @@ vec4 S(vec2 q){return texture2D(t,q);}void main(){vec2 px=vec2(1./900.);vec3 c=v
     m.toneMapped = true; this.bh = new THREE.Mesh(new THREE.PlaneGeometry(6200, 6200), m); this.bh.renderOrder = -9; this.root.add(this.bh)
   }
   /** kind: 'day' | 'night' | 'off' — что видно за стеклом. */
-  setMode(kind) { this.kind = kind; this.root.visible = kind !== 'off'; this.rocks.visible = kind !== 'off'; this.planet.visible = kind === 'day'; this.earth.visible = kind === 'night'; this.bh.visible = kind === 'hole' }
+  /** Светило ставится прямо напротив скамьи тихой палубы; в закрытых отсеках космос виден только оттуда. */
+  setMode(kind, k) { this.dv = null; if (kind === 'off' && DECK_VIEW[k]) kind = DECK_VIEW[k]; if (k != null && kind !== 'off') { const s = SECTORS[k].s0 + 11; this.dv = radial(s, (SIDE[k] ?? 1) * 2.12, new THREE.Vector3()).addScaledVector((this.dt = tangent(s, new THREE.Vector3())), 0.12) } this.kind = kind; this.root.visible = kind !== 'off'; this.rocks.visible = kind !== 'off'; this.planet.visible = kind === 'day'; this.earth.visible = kind === 'night'; this.bh.visible = kind === 'hole' }
   update(dt, cam, s) {
     this.root.position.copy(cam.position)
-    if (this.kind === 'day') { this.planet.position.set(-1150, -560, -900); this.planet.rotation.y += dt * 0.004 }
-    if (this.kind === 'night') { this.earth.position.set(-900, -560, -2100); this.earth.lookAt(cam.position.x, cam.position.y, cam.position.z) }
-    if (this.kind === 'hole') { const k = this.bhK ??= [0.75, -0.8, -0.45], t = tangent(BH), a = radial(BH, Math.PI / 2), b = radial(BH, 0); this.bh.position.set(0, 0, 0).addScaledVector(t, 1700 * k[0]).addScaledVector(a, 1700 * k[1]).addScaledVector(b, -1700 * k[2]); this.bh.up.copy(radial(BH, 2.6)); this.bh.lookAt(cam.position) }
+    if (this.kind === 'day' && this.dl !== this.dv) { this.dl = this.dv; if (this.dv) { this.pu.L.value = this.dt.clone().multiplyScalar(0.95).addScaledVector(this.dv, -0.3).normalize(); this.pu.k.value = 0.5 } } // свет сбоку, чтобы диск не слепил
+    if (this.kind === 'day') { this.dv ? this.planet.position.copy(this.dv).multiplyScalar(1750) : this.planet.position.set(-1150, -560, -900); this.planet.rotation.y += dt * 0.004 }
+    if (this.kind === 'night') { this.dv ? this.earth.position.copy(this.dv).multiplyScalar(2300) : this.earth.position.set(-900, -560, -2100); this.earth.lookAt(cam.position.x, cam.position.y, cam.position.z) }
+    if (this.kind === 'hole') { const k = this.bhK ??= [0.75, -0.8, -0.45], t = tangent(BH), a = radial(BH, Math.PI / 2), b = radial(BH, 0); this.bh.position.set(0, 0, 0).addScaledVector(t, 1700 * k[0]).addScaledVector(a, 1700 * k[1]).addScaledVector(b, -1700 * k[2]); if (this.dv) this.bh.position.copy(this.dv).multiplyScalar(2300); this.bh.up.copy(radial(BH, 2.6)); this.bh.lookAt(cam.position) }
     for (const w of this.wrecks) { w.visible = this.kind !== 'off' && Math.abs(w.userData.s - s) < 170; w.rotateY(w.userData.w * dt) }
   }
 }

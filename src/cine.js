@@ -73,7 +73,7 @@ void main(){vec3 c=vec3(0.);float f=exp(-abs(z)*.021);
   }
   // --- актриса ---
   enterSet() { const P = this.G.player; if (P.root.parent !== this.scene) { this.scene.add(P.root); Object.assign(P, { ground: false, flip: 1, speed: 0, aimW: 0, aim: null, back: false, dashT: 0, landT: 9, dead: false, dance: false, shOn: false }); P.shield.visible = false } this.inside = true; P.dive = null; P.outT = 0; this.G.ppx.scene = this.scene; this.G.ppx.first = true }
-  leaveSet() { const G = this.G, P = G.player; G.setBright(G.bright); if (P.root.parent !== G.scene) G.scene.add(P.root); if (G.space.root.parent !== G.scene) G.scene.add(G.space.root); G.space.root.rotation.set(0, 0, 0); G.space.setMode(SECTORS[G.sector].space); this.inside = false; G.ppx.scene = G.scene; G.ppx.first = true; P.u.in.value = 1 }
+  leaveSet() { const G = this.G, P = G.player; G.setBright(G.bright); if (P.root.parent !== G.scene) G.scene.add(P.root); if (G.space.root.parent !== G.scene) G.scene.add(G.space.root); G.space.root.rotation.set(0, 0, 0); G.space.setMode(SECTORS[G.sector].space, G.sector); this.inside = false; G.ppx.scene = G.scene; G.ppx.first = true; P.u.in.value = 1 }
   /** Поставить тело: центр c, поворот Эйлера, сила паники w. */
   hero(c, x, y, z, dt, w = 0) {
     const P = this.G.player, B = P.B, t = this.T; q.setFromEuler(E.set(x, y, z, 'YXZ')); P.up.set(0, 1, 0).applyQuaternion(q); P.root.quaternion.copy(q); P.root.position.copy(c).addScaledVector(P.up, -0.95); P.mid.copy(c); P.animate(dt, false, P.body)

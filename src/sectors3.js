@@ -1,7 +1,7 @@
 // Отсеки третьей версии: «Турбина» (туман и вентиляторы), «Резервуар» (подводная галерея), «Архив» (чёрное стекло и световые шлюзы).
 import * as THREE from 'three'
 import { onWall } from './builder.js'; import { SECTORS, HOLES } from './level.js'
-import { R, point, radial, center, tangent, surfaceQuat, wrap, rng, clamp, rand, damp } from './path.js'
+import { R, ZONE, point, radial, center, tangent, surfaceQuat, wrap, rng, clamp, rand, damp } from './path.js'
 import { refl, shader, glowFn } from './gfx.js'
 const C = (h, k = 1) => new THREE.Color(h).multiplyScalar(k), D = Math.PI / 180, v = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q = new THREE.Quaternion(), m4 = new THREE.Matrix4()
 const BLADES = 5, BW = 0.226, sec = (id) => SECTORS.find((x) => x.id === id)
@@ -90,13 +90,13 @@ export const extra3 = {
     })
   },
   addGates() {
-    this.gates = []; const x = sec('data'); for (const [ds, w, half] of [[17, 0.45, 0.75], [54, -0.55, 0.7], [91, 0.65, 0.66], [119, -0.75, 0.66]]) {
+    this.gates = []; const x = sec('data'); for (const [ds, w, half] of [[23, 0.45, 0.75], [54, -0.55, 0.7], [91, 0.65, 0.66], [119, -0.75, 0.66]]) {
       const s = x.s0 + ds, u = { ang: { value: 0 }, half: { value: half }, hit: { value: 0 } }, m = new THREE.Mesh(new THREE.RingGeometry(0.35, 5.98, 96, 4), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { T: this.plateU, ...u }, vertexShader: 'varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'uniform float T,ang,half,hit;varying vec2 p;void main(){float r=length(p),a=atan(-p.x,-p.y)-ang;a=abs(mod(a+3.14159,6.28318)-3.14159);float o=smoothstep(half-.02,half+.02,a);float g1=smoothstep(.05,.0,abs(fract(r*2.4)-.5)*.42),g2=smoothstep(.06,.0,abs(fract(a*7.6394)-.5)*r*.13);float sc=.35+.65*pow(fract(r*.22-T*.45),6.);vec3 c=vec3(.5,.85,1.)*(max(g1,g2)*sc*.8+.035)*o;float e=smoothstep(.09,.0,abs(a-half)*r);c+=vec3(1.,.28,.4)*e*1.5;c+=vec3(1.,.3,.4)*hit*o*max(g1,g2);gl_FragColor=vec4(c*smoothstep(5.98,5.9,r),1.);}'.replaceAll('half', 'hf') }))
       m.material.uniforms.hf = u.half; center(s, m.position); surfaceQuat(s, 0, m.quaternion); m.renderOrder = 5; m.userData = { s0: s, s1: s }; this.scene.add(m); this.chunksExtra.push(m); this.gates.push({ s, w, half, ang: ds, u })
     }
   },
   /** Порыв ветра в «Турбине»: сила 0..1. */
-  wind(s) { const x = sec('mist'); if (s < x.s0 + 8 || s > x.s1 - 4) return 0; const c = this.time.value % 10; return clamp(Math.min(c - 5.6, 9.6 - c) * 1.4, 0, 1) },
+  wind(s) { const x = sec('mist'); if (s < x.s0 + ZONE + 2 || s > x.s1 - 4) return 0; const c = this.time.value % 10; return clamp(Math.min(c - 5.6, 9.6 - c) * 1.4, 0, 1) },
   updateNew(dt, t, s, cam) {
     const fx = this.fx, X = sec('mist'), A = sec('aqua'), Q = sec('data')
     if (s > X.s0 - 60 && s < X.s1 + 10) { for (const f of this.fans) { f.ang = wrap(f.ang + f.w * dt * (1 + this.wind(s) * 0.4)); f.spin.rotation.z = -f.ang } const w = this.wind(s); if (w > 0.1) for (let i = 0; i < 3; i++) if (Math.random() < dt * 60 * w) { const z = s + rand(2, 18); center(z, v).addScaledVector(radial(z, rand(6.28), v2), rand(1, 5.6)); tangent(z, v3).multiplyScalar(-rand(14, 24)); if (Math.random() < 0.5) fx.streaks(v, 1, 0x9fc8d4, 20, v3.normalize(), 0.05, 0.5, 0.008, 0.8); else fx.smoke(v, v3, 0x5a7a84, 0.7, 1.2, 0.12, 2) } }
