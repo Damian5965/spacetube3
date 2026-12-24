@@ -14,7 +14,7 @@ export function actor(m, u, rim = 1) {
   return hook(m, (s) => {
     Object.assign(s.uniforms, { uRim: RIM, uHit: u.hit, uIn: u.in, uT: TIME })
     s.vertexShader = 'varying vec3 vObj;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvObj=(modelMatrix*vec4(transformed,1.)).xyz;')
-    s.fragmentShader = 'uniform vec3 uRim;uniform float uHit,uIn,uT;varying vec3 vObj;\nfloat aH(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}\n' + s.fragmentShader.replace('#include <opaque_fragment>', `float nv=saturate(dot(normal,normalize(vViewPosition))),rm=pow(1.-nv,3.);outgoingLight+=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),diffuseColor.rgb,.6)*(.03+.26*nv);outgoingLight+=uRim*rm*${rim.toFixed(2)};outgoingLight=mix(vec3(dot(outgoingLight,vec3(.3,.6,.1))),outgoingLight,.7);outgoingLight=mix(outgoingLight,vec3(1.5,1.15,.8),uHit*.5);
+    s.fragmentShader = 'uniform vec3 uRim;uniform float uHit,uIn,uT;varying vec3 vObj;\nfloat aH(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}\n' + s.fragmentShader.replace('#include <opaque_fragment>', `float nv=saturate(dot(normal,normalize(vViewPosition))),rm=pow(1.-nv,3.);outgoingLight+=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),diffuseColor.rgb,.6)*(.03+.26*nv);outgoingLight+=uRim*rm*${rim.toFixed(2)};outgoingLight=mix(vec3(dot(outgoingLight,vec3(.3,.6,.1))),outgoingLight,.7);outgoingLight=mix(outgoingLight,vec3(1.5,1.15,.8),uHit*(.12+.38*rm));
 if(uIn<1.){float n=aH(floor(vObj*14.));float e=uIn*1.25-n;if(e<0.)discard;outgoingLight+=vec3(.25,.7,2.)*2.4*smoothstep(.22,.0,e);}
 #include <opaque_fragment>`)
   }, 'actor' + rim)

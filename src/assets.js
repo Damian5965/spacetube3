@@ -5,7 +5,7 @@ export const A = { gltf: {}, tex: {}, sfx: {} }
 const range = (n, k) => Array.from({ length: k }, (_, i) => n + i), SFX = [...range('blaster', 5), ...range('scatter', 3), ...range('rocket', 2), ...range('arc', 6), ...range('rail', 2), ...range('boom', 4), ...range('foe', 4), ...range('hit', 5), ...range('hurt', 2), ...range('block', 3), ...range('step', 6), ...range('dash', 2), ...range('land', 3), ...range('zap', 4), ...range('flame', 2), ...range('scream', 2), 'hole_shot', 'hole_open', 'hole_end', 'boom_big', 'shield', 'jump', 'flip', 'door', 'bubbles', 'splash', 'riser', 'impact', 'flight', 'pass']
 const url = (p) => window.__PACK?.[p] ?? `${import.meta.env.BASE_URL}assets/${p}` // __PACK: ассеты внутри одного HTML (tools/pack.mjs)
 export async function loadAll(renderer, onProgress) {
-  const models = ['hero', 'robot', 'monster', 'station', 'hallway', 'club', 'props', 'spheres', 'exterior'], tex = ['metal', 'metal_n', 'ice', 'ice_n', 'floor', 'earth', 'sign', 'moss', 'moss_n', 'lava', 'lava_n', 'panel', 'panel_n']
+  const models = ['hero', 'robot', 'monster', 'trooper', 'station', 'hallway', 'club', 'props', 'spheres', 'exterior'], tex = ['metal', 'metal_n', 'ice', 'ice_n', 'floor', 'earth', 'sign', 'moss', 'moss_n', 'lava', 'lava_n', 'panel', 'panel_n']
   const gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), tl = new THREE.TextureLoader(); let done = 0; const total = models.length + tex.length + SFX.length, tick = () => onProgress(++done / total)
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy())
   await Promise.all([

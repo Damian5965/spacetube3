@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import * as SK from 'three/addons/utils/SkeletonUtils.js'
 import { A, parts } from './assets.js'; import { R, S3, point, surfaceQuat, wrap, clamp, damp, rand, radial, tangent, center, axes } from './path.js'
-import { TYPES2, foes2 } from './foes2.js'; import { actor } from './gfx.js'
+import { TYPES2, foes2 } from './foes2.js'; import { actor } from './gfx.js'; import { react, TROOPER } from './react.js'
 import { inHole, SECTORS, sectorAt, THEMES, sh } from './level.js'
 const v = new THREE.Vector3(), v2 = new THREE.Vector3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), D = Math.PI / 180
 const TYPES = {
@@ -13,7 +13,7 @@ const TYPES = {
   mine: { hp: 14, r: 0.9, h: 1.1, speed: 0, score: 40, dmg: 36 },
   monster: { hp: 210, r: 0.95, h: 1.45, speed: 5.4, score: 250, dmg: 24 },
   boss: { hp: 3000, scale: 0.36, r: 2.3, h: 2.7, speed: 3.2, near: 9, far: 20, score: 5000, dmg: 16, eye: 0xff2a1a },
-  ...TYPES2,
+  ...TYPES2, ...TROOPER,
 }
 export const SPAWNS = [ // [тип, s, угол°]
   ['spider', 30, 30], ['runner', 48, -60], ['spider', 58, 150], ['drone', 66, 0], ['mine', 72, -30], ['mine', 74, 60], ['spider', 82, -90], ['runner', 96, 20], ['runner', 97, 60], ['spider', 106, -150], ['drone', 112, 120], ['mine', 116, 170], ['mine', 126, -90], ['spider', 132, 140], ['heavy', 140, -150],
@@ -32,6 +32,9 @@ export const SPAWNS = [ // [тип, s, угол°]
   ['aqua', [['drone', 20, 0], ['drone', 24, 120], ['spitter', 40, 160], ['mine', 48, -60], ['spider', 54, 60], ['spitter', 62, -120], ['drone', 68, 180], ['heavy', 82, 0], ['mine', 86, 140], ['spitter', 94, 60], ['drone', 98, -90], ['drone', 104, 90], ['spitter', 116, -30], ['monster', 124, 100]]],
   ['data', [['drone', 20, 40], ['drone', 22, -40], ['turret', 38, 90], ['runner', 48, 0], ['runner', 49, 120], ['runner', 50, -120], ['drone', 58, 180], ['heavy', 76, -90], ['drone', 88, 60], ['drone', 90, -60], ['turret', 96, 0], ['spider', 108, 90], ['spider', 110, -90], ['heavy', 120, 30], ['drone', 128, 180]]],
 ].flatMap(([id, l]) => { const o = SECTORS.find((x) => x.id === id).s0; return l.map(([t, s, a]) => [t, o + s, a]) }))
+// четвёртая версия: половина пауков уступила место штурмовикам, плюс патрули
+{ let n = 0; for (const x of SPAWNS) if (x[0] === 'spider' && n++ % 2 === 0) x[0] = 'trooper' }
+for (const [k, l] of [[0, [[64, -20], [92, 100]]], [1, [[34, 200], [82, -20], [120, 40]]], [2, [[36, -30], [84, 200]]], [3, [[60, 20], [118, -60]]], [4, [[70, 30], [106, 10], [108, -30]]], [5, [[30, 20], [90, 190]]], [6, [[40, 170], [98, 20]]], [7, [[44, 30], [96, -80], [98, -40]]], [8, [[44, 20], [84, 170]]], [10, [[42, 20]]]]) for (const [s, a] of l) SPAWNS.push(['trooper', SECTORS[k].s0 + s, a])
 const glowMat = (fx, col, k = 1) => new THREE.SpriteMaterial({ map: fx.soft, color: new THREE.Color(col).multiplyScalar(k), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })
 const LEGS = [['BL', 1, -1], ['BR', -1, -1], ['LF', 1, 1], ['RF', -1, 1]]
 export class Enemy {
@@ -39,7 +42,8 @@ export class Enemy {
     const T = TYPES[type]; Object.assign(this, { G, type, T, s, a: wrap(aDeg * D), h: 0, hp: T.hp, max: T.hp, r: T.r, score: T.score, vs: 0, vc: 0, yaw: Math.PI, cd: rand(0.8, 2.2), t: rand(10), awake: false, state: 'idle', pos: new THREE.Vector3(), home: s, strafe: Math.random() < 0.5 ? 1 : -1, hitT: 0, st: 0, sec: SECTORS.findIndex((x) => s < x.s1), step: 0, hc: T.h, lift: 0, u: { hit: { value: 0 }, in: { value: 1 } } })
     if (!['drone', 'mine', 'node', 'heart'].includes(type)) for (let i = 1; i < 32 && inHole(s, this.a, -0.7); i++) this.a = wrap(aDeg * D + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.2)
     this.root = new THREE.Group(); const th = SECTORS[this.sec].theme, env = G.level.env[th]
-    if (TYPES2[type]) this.build2(type, th, env)
+    if (type === 'trooper') this.buildTrooper(env)
+    else if (TYPES2[type]) this.build2(type, th, env)
     else if (T.scale) {
       const o = (this.model = A.gltf.robot.scene.clone(true)); this.b = {}; const tint = th === 'ice' ? 0x9fc6e0 : 0xffffff; o.traverse((x) => { this.b[x.name] = x; if (x.isMesh) { x.castShadow = true; x.material = x.material.clone(); x.material.envMap = env; x.material.envMapIntensity = 1.6; x.material.color.set(tint).multiplyScalar(type === 'runner' ? 1.8 : 1.35); x.material.emissive.set(T.eye); x.material.emissiveIntensity = 3.4; (this.mats ??= []).push(actor(x.material, this.u, 0.7)) } })
       o.scale.multiplyScalar(T.scale); this.root.add(o); this.leg = LEGS.map(([n, sx, sz]) => { const u = this.b[Object.keys(this.b).find((k) => k.startsWith(n + 'UpperLeg'))], l = this.b[Object.keys(this.b).find((k) => k.startsWith(n + 'LowerLeg'))]; return { u, l, q0: u.quaternion.clone(), l0: l.quaternion.clone(), sx, sz, ax: new THREE.Vector3(sz, 0, -sx).normalize() } }); this.head = this.b[Object.keys(this.b).find((k) => /^Head/.test(k))]; this.h0 = this.head.quaternion.clone()
@@ -52,32 +56,35 @@ export class Enemy {
       const g = A.gltf.monster, o = (this.model = SK.clone(g.scene)); o.scale.setScalar(0.0155); o.traverse((x) => { if (x.isMesh) { x.castShadow = true; x.frustumCulled = false; x.material = x.material.clone(); x.material.envMap = env; x.material.envMapIntensity = 2.2; x.material.color.setScalar(1.7); (this.mats ??= []).push(actor(x.material, this.u, 0.9)) } }); this.root.add(o); this.mx = new THREE.AnimationMixer(o); this.ac = {}
       const legs = /Leg|Hub001/; for (const c of g.animations) { const own = c.name.startsWith('legs'); const cl = own ? c : new THREE.AnimationClip(c.name + 'U', c.duration, c.tracks.filter((t) => !legs.test(t.name))); this.ac[c.name] = this.mx.clipAction(cl); if (!own) { const lg = new THREE.AnimationClip(c.name + 'L', c.duration, c.tracks.filter((t) => legs.test(t.name))); this.ac[c.name + 'L'] = this.mx.clipAction(lg) } } for (const k in this.ac) { this.ac[k].play(); this.ac[k].setEffectiveWeight(0) } for (const k of ['reveal', 'revealL']) { this.ac[k].setLoop(THREE.LoopOnce); this.ac[k].clampWhenFinished = true } this.mw = {}; this.ac.idle.time = this.ac.idleL.time = rand(8)
     }
-    G.scene.add(this.root); this.place()
+    this.place(); this.root.updateMatrixWorld(true); this.body(T.scale ? 'robot' : type); G.scene.add(this.root)
   }
   place() { point(this.s, this.a, this.h, this.root.position); surfaceQuat(this.s, this.a, q); this.root.quaternion.copy(q).multiply(q2.setFromAxisAngle(Y, -this.yaw)); radial(this.s, this.a, v).negate(); this.pos.copy(this.root.position).addScaledVector(v, ['drone', 'mine', 'node', 'heart'].includes(this.type) ? 0 : this.hc) }
-  hurt(d, at, dir) {
+  hurt(d, at, dir, kind) {
     if (this.hp <= 0) return; const G = this.G; if ((this.type === 'boss' && G.bossShield) || this.shielded) { G.fx.spark(at, 0x60c0ff, 6); G.audio.block(); return 'block' } if (!this.awake) this.wake(true)
+    let z = null; if (this.def) { z = dir ? this.zoneAt(at, dir) : 'torso'; d *= this.mul(z); if (z === 'head') { G.hud.pop('В ГОЛОВУ', 1); G.gainFocus(1.5) } }
     this.hp -= d; this.hitT = 1; G.audio.hit(); if (this.type === 'monster') { G.fx.burst(at, 7, 0xa01010, 4, 0.16, 0.5, 0.9); this.vs *= 0.8; if (!this.cower && this.hp < this.max * 0.45 && this.hp > 0) { this.cower = true; this.state = 'cower'; this.st = 1.6; G.audio.moan() } } else G.fx.spark(at, 0xffc070, 6)
-    if (this.hp <= 0) this.die()
+    if (this.def && this.hp > 0) this.struck(z, d, dir, kind, at)
+    if (this.hp <= 0 && !this.dead) this.die({ z, dir, kind, d, at })
   }
   wake(chain) { this.awake = true; if (this.type === 'monster') { this.state = 'reveal'; this.st = 0.9; this.ac.reveal.reset().play(); this.ac.revealL.reset().play(); this.G.audio.scream() } if (chain) for (const x of this.G.foes) if (x !== this && !x.awake && Math.abs(x.s - this.s) < 9 && x.type !== 'mine' && x.type !== 'monster') x.wake() }
-  die() {
-    const G = this.G, k = { runner: 0.75, heavy: 1.5, boss: 3, heart: 4.5, monster: 0.9 }[this.type] ?? 1; this.hp = 0; G.onKill(this); const col = { monster: 0xc02418, spitter: 0x3aff8a, heart: 0xb060ff }[this.type] ?? 0xff7a28; G.fx.explode(this.pos, k, col); G.audio.explode(k)
+  die(info = {}) {
+    const G = this.G, k = { runner: 0.75, heavy: 1.5, boss: 3, heart: 4.5, monster: 0.9 }[this.type] ?? 1; this.hp = 0; G.onKill(this, info); if (this.def && this.type !== 'runner') { this.dead = true; this.mortal = false; if (this.type !== 'boss') G.audio.explode(info.kind === 'boom' ? 0.7 : 0.3); return this.fall(info) } if (this.rag) { this.G.bodies.l = this.G.bodies.l.filter((b) => b !== this.rag); this.rag = null } const col = { monster: 0xc02418, spitter: 0x3aff8a, heart: 0xb060ff }[this.type] ?? 0xff7a28; G.fx.explode(this.pos, k, col); G.audio.explode(k)
     if (this.type === 'monster') G.fx.burst(this.pos, 60, 0x8a0c0c, 8, 0.3, 0.9, 1.2)
     if (this.T.scale) for (const L of this.leg) { const m = L.u.clone(true); L.u.getWorldPosition(v); const g = new THREE.Group(); L.u.getWorldQuaternion(g.quaternion); L.u.getWorldScale(g.scale); m.position.set(0, 0, 0); m.quaternion.identity(); g.add(m); const p = v.clone(); G.fx.gib(g, p, p.clone().sub(this.pos).normalize().multiplyScalar(rand(4, 9)).add(v2.set(rand(-2, 2), rand(-2, 2), rand(-2, 2)))); G.fx.gibs.at(-1).s = this.s }
     if (['drone', 'mine', 'turret', 'node', 'heart'].includes(this.type)) for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(G.fx.chunksG, G.level.mats[SECTORS[this.sec].theme].metal), d = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(); m.scale.setScalar(rand(0.7, 2.4)); G.fx.gib(m, this.pos.clone().addScaledVector(d, 0.3), d.multiplyScalar(rand(4, 11))); G.fx.gibs.at(-1).s = this.s }
     if (this.type === 'mine') this.blast(3.6, this.T.dmg); this.G.scene.remove(this.root); this.dead = true
   }
-  blast(r, dmg) { const P = this.G.player, d = P.mid.distanceTo(this.pos); if (d < r) P.hurt(dmg * (1 - d / r * 0.6), this.pos); for (const x of this.G.foes) if (x !== this && x.hp > 0 && x.pos.distanceTo(this.pos) < r) setTimeout(() => x.hp > 0 && x.hurt(60, x.pos), 90) }
+  blast(r, dmg) { this.G.bodies.blast(this.pos, r + 1, 9); const P = this.G.player, d = P.mid.distanceTo(this.pos); if (d < r) P.hurt(dmg * (1 - d / r * 0.6), this.pos); for (const x of this.G.foes) if (x !== this && x.hp > 0 && x.pos.distanceTo(this.pos) < r) setTimeout(() => x.hp > 0 && x.hurt(60, this.pos, null, 'boom'), 90) }
   fire(sp, spread = 0, col = 0xff3018, dmg, big = 1) { const G = this.G, P = G.player, p = this.muz(), d = P.mid.clone().sub(p); const t = d.length() / sp; d.addScaledVector(tangent(P.s, v), P.vs * t * 0.45).normalize(); if (spread) d.add(v.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(spread)).normalize(); G.fx.shoot({ s: this.s, pos: p, vel: d.multiplyScalar(sp), col, dmg: dmg ?? this.T.dmg, foe: true, r: 0.2 * big, life: 4, w: 1.7 * big, len: 0.8 }); G.fx.p(p, v.set(0, 0, 0), col, 1.4 * big, 0.1, 2.5) }
-  muz() { return this.eye.getWorldPosition(new THREE.Vector3()) }
+  muz() { if (this.armed) return this.gun.userData.mz.getWorldPosition(new THREE.Vector3()); return !this.eye ? this.pos.clone() : this.eye.getWorldPosition(new THREE.Vector3()) }
   update(dt) {
     const G = this.G, P = G.player, T = this.T; this.t += dt; this.lift *= Math.exp(-2.2 * dt); if (this.u.in.value < 1) this.u.in.value = Math.min(1, this.u.in.value + dt * 1.5); this.u.hit.value = this.hitT; const ds = P.s - this.s, da = wrap(P.a - this.a), arc = da * (R - 0.5), dist = P.mid.distanceTo(this.pos)
     if (this.hitT > 0) { this.hitT = Math.max(0, this.hitT - dt * 7); if (this.mats) for (const m of this.mats) { if (this.type === 'monster') { m.emissive.setRGB(this.hitT * 0.6, 0, 0); m.emissiveMap = null } else m.emissiveIntensity = 3.4 + this.hitT * 3 } }
     // активация только внутри текущего отсека
     if (!this.awake) { const open = !G.level.doors.some((d) => d.open < 0.6 && d.s > Math.min(P.s, this.s) && d.s < Math.max(P.s, this.s)); const rng = this.type === 'monster' ? 13 : this.type === 'mine' ? 3.4 : 24; if (open && !P.dead && (this.type === 'mine' || this.type === 'monster' ? dist < rng : Math.abs(ds) < rng)) this.wake() }
-    if (this.type === 'turret') this.turret(dt, ds, dist); else if (this.type === 'spitter') this.spitter(dt, ds, dist); else if (this.type === 'node') this.node(dt); else if (this.type === 'heart') this.heart(dt, ds, dist); else if (this.type === 'monster') this.monster(dt, ds, arc, dist); else if (this.type === 'mine') this.mine(dt, dist); else if (this.type === 'drone') this.drone(dt, ds, da, dist); else if (this.type === 'boss') this.boss(dt, ds, arc, dist); else this.robot(dt, ds, arc, dist)
-    this.place(); if (this.T.scale) this.legs(dt)
+    if (this.def && this.bodyTick(dt)) return; if (this.blend > 0 && this.leg) this.bones.load()
+    if (this.type === 'trooper') this.trooper(dt, ds, arc, dist); else if (this.type === 'turret') this.turret(dt, ds, dist); else if (this.type === 'spitter') this.spitter(dt, ds, dist); else if (this.type === 'node') this.node(dt); else if (this.type === 'heart') this.heart(dt, ds, dist); else if (this.type === 'monster') this.monster(dt, ds, arc, dist); else if (this.type === 'mine') this.mine(dt, dist); else if (this.type === 'drone') this.drone(dt, ds, da, dist); else if (this.type === 'boss') this.boss(dt, ds, arc, dist); else this.robot(dt, ds, arc, dist)
+    this.place(); if (this.T.scale) this.legs(dt); this.post(dt)
   }
   move(dt, ws, wc, acc = 6) {
     this.vs += (ws - this.vs) * damp(acc, dt); this.vc += (wc - this.vc) * damp(acc, dt); let s = this.s + this.vs * dt, a = wrap(this.a + this.vc * dt / (R - 0.4)); if (inHole(s, a, -0.5)) { if (!inHole(s, this.a, -0.5)) a = this.a; else if (!inHole(this.s, a, -0.5)) s = this.s; else { s = this.s; a = this.a } this.strafe *= -1 }
@@ -87,11 +94,12 @@ export class Enemy {
   }
   face(yaw, k, dt) { this.yaw = wrap(this.yaw + wrap(yaw - this.yaw) * damp(k, dt)) }
   robot(dt, ds, arc, dist) {
-    const T = this.T, G = this.G; if (!this.awake) { this.move(dt, Math.sin(this.t * 0.5) * 0.7, Math.cos(this.t * 0.37) * 0.8); this.face(Math.atan2(this.vc, this.vs), 3, dt); return }
+    const G = this.G, L = this.stag > 0 || this.blend > 0.2 ? 0.05 : 1 - 0.32 * (this.lame ?? 0), T = L === 1 ? this.T : { ...this.T, speed: this.T.speed * L }; if (!this.awake) { this.move(dt, Math.sin(this.t * 0.5) * 0.7, Math.cos(this.t * 0.37) * 0.8); this.face(Math.atan2(this.vc, this.vs), 3, dt); return }
     this.face(Math.atan2(arc, ds), 7, dt); const d = Math.hypot(ds, arc) || 1
     if (this.type === 'runner') { this.move(dt, ds / d * T.speed, arc / d * T.speed + Math.sin(this.t * 5) * 1.6, 5); if (dist < 5 && (this.bp = (this.bp ?? 0) - dt) < 0) { this.bp = 0.14; G.audio.beep() } if (dist < 1.75 && !G.player.dead) { this.blast(2.8, T.dmg); this.score = 0; this.die() } return }
+    if (this.gun && !this.armed) { this.cd -= dt; const near = dist < this.r + 1; this.move(dt, near ? 0 : ds / d * T.speed * 1.7, near ? 0 : arc / d * T.speed * 1.7); if (near && this.cd < 0 && !G.player.dead) { this.cd = 1.2; this.swing('tilt', v.copy(G.player.mid).sub(this.pos).clone(), 5); G.player.hurt(T.dmg * 1.2, this.pos); G.audio.clang() } return }
     let ws = 0, wc = this.strafe * T.speed * 0.6; if (d > T.far) ws = Math.sign(ds) * T.speed; else if (d < T.near) ws = -Math.sign(ds) * T.speed * 0.8; else ws = Math.sin(this.t * 0.9) * T.speed * 0.4; if (Math.sin(this.t * 0.7 + this.home) > 0.97) this.strafe *= -1; this.move(dt, ws, wc)
-    this.cd -= dt; if (this.cd < 0 && d < 26 && !G.player.dead) { if (this.burst == null) { this.burst = this.type === 'heavy' ? 7 : 3; G.audio.servo() } this.fire(this.type === 'heavy' ? 17 : 15, this.type === 'heavy' ? 0.1 : 0.035, 0xff3018); G.audio.foe(); this.cd = 0.15; if (--this.burst <= 0) { this.burst = null; this.cd = rand(1.5, 2.8) * (this.type === 'heavy' ? 1.2 : 1) } }
+    this.cd -= dt; if (this.cd < 0 && L > 0.1 && d < 26 && !G.player.dead) { if (this.burst == null) { this.burst = this.type === 'heavy' ? 7 : 3; G.audio.servo() } this.fire(this.type === 'heavy' ? 17 : 15, this.type === 'heavy' ? 0.1 : 0.035, 0xff3018); G.audio.foe(); this.cd = 0.15; if (--this.burst <= 0) { this.burst = null; this.cd = rand(1.5, 2.8) * (this.type === 'heavy' ? 1.2 : 1) } }
   }
   mine(dt, dist) { this.h = this.T.h + Math.sin(this.t * 1.3) * 0.25; this.ball.rotation.y += dt * 0.6; this.ball.rotation.x += dt * 0.37; if (this.awake) { this.st += dt; const k = Math.sin(this.st * 40) > 0; this.eye.scale.setScalar(k ? 4 : 1.8); if ((this.bp = (this.bp ?? 0) - dt) < 0) { this.bp = 0.1; this.G.audio.beep() } if (this.st > 0.75) { this.score = 0; this.die() } } }
   drone(dt, ds, da, dist) {
@@ -104,9 +112,9 @@ export class Enemy {
     if (this.state === 'reveal') { up = 'reveal'; legs = 'revealL'; this.face(Math.atan2(arc, ds), 6, dt); if (this.st <= 0) { this.state = 'chase'; G.cam.shake = Math.max(G.cam.shake, 0.25) } }
     else if (this.state === 'cower') { up = 'idle'; if (this.st <= 0) { this.state = 'reveal'; this.st = 0.9; this.ac.reveal.reset(); this.ac.revealL.reset(); G.audio.scream() } }
     else if (this.state === 'chase') { up = 'scream'; const seen = Math.abs(wrap(Math.atan2(arc, ds) + Math.PI - G.player.yaw)) < 0.7; sp = this.T.speed * (seen ? 1 : 1.35) * (this.cower ? 1.15 : 1); this.face(Math.atan2(arc, ds), 8, dt); if (dist < 1.9 && this.st <= 0) { this.state = 'attack'; this.st = 0.62; this.ac.reveal.reset(); this.did = false; G.audio.moan() } else if (Math.random() < dt * 0.12) G.audio.moan() }
-    else if (this.state === 'attack') { up = 'reveal'; sp = 1.4; this.ac.reveal.timeScale = 1.5; if (this.st < 0.25 && !this.did) { this.did = true; if (dist < 2.3) G.player.hurt(this.T.dmg, this.pos) } if (this.st <= 0) { this.state = 'chase'; this.st = 0.5; this.ac.reveal.timeScale = 1 } }
+    else if (this.state === 'attack') { up = 'reveal'; sp = 1.4; this.ac.reveal.timeScale = 1.5; if (this.st < 0.25 && !this.did) { this.did = true; if (dist < 2.3) G.player.hurt(this.T.dmg * (this.gone.has('armL') || this.gone.has('armR') ? 0.6 : 1), this.pos) } if (this.st <= 0) { this.state = 'chase'; this.st = 0.5; this.ac.reveal.timeScale = 1 } }
     else { if (dist < 22 && Math.random() < dt * 0.25) G.audio.moan(); this.face(this.home % 7, 1, dt) }
-    if (G.player.dead) sp = 0; this.move(dt, ds / d * sp, arc / d * sp, 7); const v = Math.hypot(this.vs, this.vc); if (v > 0.6) legs = v > 2.8 ? 'legsRun' : 'legsWalk'; this.ac.legsRun.timeScale = clamp(v / 4.6, 0.7, 1.6); w[up] = 1; w[legs] = 1; for (const k in this.ac) { this.mw[k] = (this.mw[k] ?? 0) + ((w[k] ?? 0) - (this.mw[k] ?? 0)) * damp(k.startsWith('reveal') ? 20 : 9, dt); this.ac[k].setEffectiveWeight(this.mw[k] < 0.01 ? 0 : this.mw[k]) } if (Math.abs(ds) < 60) this.mx.update(dt)
+    if (G.player.dead) sp = 0; if (this.stag > 0) sp *= 0.15; if (this.blend > 0.2) { sp = 0; up = 'idle' } this.move(dt, ds / d * sp, arc / d * sp, 7); const v = Math.hypot(this.vs, this.vc); if (v > 0.6) legs = v > 2.8 ? 'legsRun' : 'legsWalk'; this.ac.legsRun.timeScale = clamp(v / 4.6, 0.7, 1.6); w[up] = 1; w[legs] = 1; for (const k in this.ac) { this.mw[k] = (this.mw[k] ?? 0) + ((w[k] ?? 0) - (this.mw[k] ?? 0)) * damp(k.startsWith('reveal') ? 20 : 9, dt); this.ac[k].setEffectiveWeight(this.mw[k] < 0.01 ? 0 : this.mw[k]) } if (Math.abs(ds) < 60) { this.clean.load(); this.mx.update(dt); this.clean.save(); this.place(); this.root.updateMatrixWorld(true) }
   }
   boss(dt, ds, arc, dist) {
     const G = this.G, T = this.T; if (!this.awake) return; if ((this.intro ??= 2.6) > 0) { this.intro -= dt; this.face(Math.atan2(arc, ds), 3, dt); return } const ph = (this.phase = this.hp > this.max * 0.66 ? 1 : this.hp > this.max * 0.33 ? 2 : 3); if (ph !== this.lastPh) { if (this.lastPh) { G.audio.boss(); G.hud.flash(ph === 2 ? 'СТРАЖ В ЯРОСТИ' : 'РЕАКТОР НЕСТАБИЛЕН'); G.cam.shake = 1; this.cd = 1.2; this.atk = null } this.lastPh = ph }
@@ -126,4 +134,4 @@ export class Enemy {
     if (this.awake) this.head.quaternion.copy(this.h0).multiply(q.setFromAxisAngle(Y, Math.sin(this.t * 1.7) * 0.12))
   }
 }
-Object.assign(Enemy.prototype, foes2)
+Object.assign(Enemy.prototype, foes2, react)

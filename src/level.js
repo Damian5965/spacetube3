@@ -1,5 +1,6 @@
 // Отсеки, их геометрия, препятствия, ловушки, двери и пикапы.
 import * as THREE from 'three'
+import { breaches } from './breach.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { A, parts, canvasTex } from './assets.js'; import { Builder, onWall } from './builder.js'
 import { R, NEW, S3, point, radial, center, tangent, surfaceQuat, axes, wrap, rng, clamp } from './path.js'
@@ -9,18 +10,18 @@ const C = (h, k = 1) => new THREE.Color(h).multiplyScalar(k), D = Math.PI / 180
 export const sh = (s) => S3(s < 308 ? s : s < 460 ? s + 156 : s + 308)
 const OLD = [
   { id: 'dock', name: 'Янтарный шлюз', sub: 'обзорная галерея', s0: 0, s1: 152, theme: 'amber', space: 'day', pylons: [[62, 90], [104, -120], [136, 180]], bpm: 92, foes: ['runner', 'runner'] },
-  { id: 'main', name: 'Магистраль Д-7', sub: 'промышленный тоннель', s0: 152, s1: 308, theme: 'industrial', space: 'off', pylons: [[206, 180], [252, 90], [290, -90]], bpm: 104, foes: ['runner', 'spider', 'runner'], gun: 4 },
-  { id: 'forge', name: 'Плавильня', sub: 'не наступай в металл', s0: 308, s1: 464, theme: 'forge', space: 'off', pylons: [[358, 140], [404, -60], [446, 180]], bpm: 110, foes: ['runner', 'spider', 'runner'], gun: 5 },
+  { id: 'main', name: 'Магистраль Д-7', sub: 'промышленный тоннель', s0: 152, s1: 308, theme: 'industrial', space: 'off', pylons: [[206, 180], [252, 90], [290, -90]], bpm: 104, foes: ['runner', 'trooper', 'runner'], gun: 4 },
+  { id: 'forge', name: 'Плавильня', sub: 'не наступай в металл', s0: 308, s1: 464, theme: 'forge', space: 'off', pylons: [[358, 140], [404, -60], [446, 180]], bpm: 110, foes: ['runner', 'trooper', 'runner'], gun: 5 },
   { id: 'club', name: 'Клуб «Невесомость»', sub: 'гости не расходятся', s0: 464, s1: 616, theme: 'neon', space: 'night', pylons: [[518, 180], [558, -100], [600, 70]], bpm: 118, foes: ['drone', 'runner', 'drone'] },
   { id: 'bio', name: 'Оранжерея', sub: 'оно проросло', s0: 616, s1: 768, theme: 'bio', space: 'day', pylons: [[668, -140], [712, 80], [750, 180]], bpm: 96, foes: ['spitter', 'runner', 'spitter'], gun: 6 },
-  { id: 'cryo', name: 'Криосектор', sub: '−196 °C', s0: 768, s1: 920, theme: 'ice', space: 'off', pylons: [[816, 120], [864, 180], [902, -80]], bpm: 88, foes: ['spider', 'monster'] },
+  { id: 'cryo', name: 'Криосектор', sub: '−196 °C', s0: 768, s1: 920, theme: 'ice', space: 'off', pylons: [[816, 120], [864, 180], [902, -80]], bpm: 88, foes: ['trooper', 'monster'] },
   { id: 'core', name: 'Реактор', sub: 'логово Стража', s0: 920, s1: 1034, theme: 'core', space: 'off', pylons: [[956, 0], [972, 120], [988, -120]], bpm: 132, foes: ['drone', 'drone'], boss: 'boss' },
-  { id: 'rift', name: 'Разлом', sub: 'под ногами горизонт событий', s0: 1034, s1: 1186, theme: 'rift', space: 'hole', pylons: [[1078, 0], [1122, 120], [1166, -90]], bpm: 100, foes: ['drone', 'spider', 'drone'] },
+  { id: 'rift', name: 'Разлом', sub: 'под ногами горизонт событий', s0: 1034, s1: 1186, theme: 'rift', space: 'hole', pylons: [[1078, 0], [1122, 120], [1166, -90]], bpm: 100, foes: ['drone', 'trooper', 'drone'] },
   { id: 'void', name: 'Сингулярность', sub: 'сердце станции', s0: 1186, s1: 1316, theme: 'void', space: 'hole', pylons: [], bpm: 140, foes: [], boss: 'heart' },
 ]
 // Новые отсеки третьей версии; координаты внутри них считаются от начала отсека.
 const FRESH = {
-  forge: { id: 'mist', name: 'Турбина', sub: 'вентиляционная шахта, видимость ноль', theme: 'mist', space: 'off', pylons: [[44, 130], [84, -70], [116, 180]], bpm: 84, foes: ['spider', 'monster', 'runner'] },
+  forge: { id: 'mist', name: 'Турбина', sub: 'вентиляционная шахта, видимость ноль', theme: 'mist', space: 'off', pylons: [[44, 130], [84, -70], [116, 180]], bpm: 84, foes: ['trooper', 'monster', 'runner'] },
   bio: { id: 'aqua', name: 'Резервуар', sub: 'четыре миллиона тонн воды за стеклом', theme: 'aqua', space: 'off', pylons: [[46, -90], [88, 120], [122, 180]], bpm: 90, foes: ['drone', 'spitter', 'drone'] },
   core: { id: 'data', name: 'Архив', sub: 'здесь хранится память станции', theme: 'data', space: 'off', pylons: [[42, 180], [82, 60], [124, -120]], bpm: 124, foes: ['drone', 'runner', 'drone'] },
 }
@@ -88,7 +89,7 @@ export class Level {
     this.env = {}; for (const k in THEMES) this.env[k] = envFor(renderer, THEMES[k])
     this.makeMaterials(); this.time = { value: 0 }; this.beat = { value: 0 }
     this.builders = SECTORS.map((x) => { const b = new Builder(scene, HOLES); this['build_' + x.theme](b, x); return b }); this.chunks = this.builders.flatMap((b) => b.chunks)
-    for (const h of HOLES) this.holeFrame(h)
+    for (const h of HOLES) this.holeFrame(h); this.time ??= { value: 0 }; breaches(this, scene)
     SECTORS.forEach((x, i) => { x.pylons.forEach((p, j) => this.addPylon(i, p[0], p[1] * D, (i + j) % 3)); if (i < SECTORS.length - 1) this.addDoor(x.s1) })
     this.addDoor(0, true); this.addLasers(); this.addPlates(); this.addJets(); this.addFans(); this.addGates(); this.glow(); this.finishGfx()
   }
@@ -242,6 +243,8 @@ export class Level {
     const col2 = add(new THREE.CylinderGeometry(0.55, 0.62, 3.6, 24, 1, true), shader('uniform vec3 c;void main(){float n=fb(vec2(u.x*9.,u.y*2.-T*.9));gl_FragColor=vec4(c*(1.-u.y)*(1.-u.y)*(.25+n*.8)*pow(1.-abs(dot(normalize(vN),normalize(vV)))*.7,1.5),1.);}', { c: { value: C(col, 0.45) } }), 2.05); col2.renderOrder = 5; const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.fx.soft, color: C(col, 0.4), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); h.scale.setScalar(2.2); it.add(h); this.scene.add(g); this.spin.push({ o: it, s, w: 1.1 }); this.guns.push({ g, s, a, w, sec, pos: point(s, a, 1.2), got: false }) }) }
   drop(pos, s, a, h, type) { const col = type === 'hp' ? 0x3dff8a : type === 'rocket' ? 0xff8a2a : 0x35d6ff, sp = parts('spheres', 'spheres0')[0]; this._orbG ??= sp.geometry; const m = new THREE.Mesh(this._orbG, new THREE.MeshStandardMaterial({ color: 0x223344, emissive: col, emissiveIntensity: 1.1, metalness: 0.6, roughness: 0.3 })); m.scale.setScalar(type === 'hp' ? 0.2 : 0.13); const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.fx.soft, color: C(col, 0.5), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); spr.scale.setScalar(5); m.add(spr); m.position.copy(pos); this.scene.add(m); this.pickups.push({ m, type, t: 0, vel: new THREE.Vector3((Math.random() - 0.5) * 5, (Math.random() - 0.5) * 5, (Math.random() - 0.5) * 5) }) }
   /** Высота рельефа под ногами: шпангоуты, балки. */
+  /** Насколько близко пробоина: 0 далеко, 1 у кромки. */
+  vent(s, a) { let k = 0; for (const h of HOLES) { const ds = h.s0 > s ? h.s0 - s : h.s1 < s ? s - h.s1 : 0; if (ds > 9) continue; const da = Math.max(0, Math.abs(wrap(a - h.a)) - h.w) * R; k = Math.max(k, 1 - Math.hypot(ds, da) / 9) } return k }
   floor(s, a) {
     const x = sectorAt(s), th = x.theme; const bump = (d, w, h) => (Math.abs(d) < w ? h * Math.min(1, (w - Math.abs(d)) / 0.12) : 0); const per = (p, o = 0) => { const d = ((s - x.s0 - o) % p + p) % p; return Math.min(d, p - d) }
     if (th === 'mist') return Math.max(0.03, bump(per(7), 0.5, 0.26)); if (th === 'aqua') return Math.max(bump(per(7), 0.45, 0.22), bump(wrap((a - 30 * D) * 6) / 6 * R, 0.42, 0.14)); if (th === 'data') return Math.max(0.04, bump(per(5), 0.16, 0.1))
