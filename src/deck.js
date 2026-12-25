@@ -13,6 +13,8 @@ function sign() {
 export function deck(L, i, x) {
   const M = L.mats[x.theme], TH = THEMES[x.theme], b = new Builder(L.scene), G = new THREE.Group(), s0 = x.s0, side = SIDE[i] ?? 1, r = rng(70 + i), box = new THREE.BoxGeometry(1, 1, 1), put = (m, a, h, z, sx, sy, sz, yaw = 0) => b.add(m, box, onWall(a, h, yaw, 1, z).multiply(new THREE.Matrix4().makeScale(sx, sy, sz)), s0)
   const warm = new THREE.MeshBasicMaterial({ color: C(0xffc27a, 1.25) }), soft = new THREE.MeshBasicMaterial({ color: C(TH.lamp, 0.9) }), calm = new THREE.MeshBasicMaterial({ color: C(0x4fd8c8, 0.75) })
+  // лампы палубы можно притушить: на тихой палубе свет тише, чем за окном
+  const LAMP = [warm, soft, calm]; for (const m of LAMP) m.userData.c0 = m.color.clone()
   // --- окна: рама, тонкие импосты, стекло ---
   const glass = new THREE.MeshStandardMaterial({ color: 0x05070a, metalness: 0.9, roughness: 0.04, envMap: L.env[x.theme], envMapIntensity: 0.9, transparent: true, opacity: 0.13, depthWrite: false })
   for (const w of winsOf(x)) {
@@ -43,7 +45,9 @@ export function deck(L, i, x) {
   center(cs, veil.position); surfaceQuat(cs, 0, veil.quaternion); veil.renderOrder = 4; G.add(veil)
   const sg = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.575), new THREE.MeshBasicMaterial({ map: sign(), color: C(0x74e6d8, 0.95), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); center(cs - 0.5, sg.position).addScaledVector(radial(cs, PI, v), 4.5); surfaceQuat(cs, 0, sg.quaternion); sg.rotateY(PI); G.add(sg)
   G.userData = { s0: s0 + 2, s1: cs }; L.scene.add(G); L.chunksExtra.push(...b.chunks, G)
-  return { i, s0, s1: cs, bench, side, music: { s: s0 + ms, a: ma }, hit, eq,
+  return { i, s0, s1: cs, bench, side, music: { s: s0 + ms, a: ma }, hit, eq, lamps: LAMP,
+    /** k = 1 — палуба притушена, видно только окно. */
+    dim(k) { const f = 1 - 0.62 * k; for (const m of LAMP) m.color.copy(m.userData.c0).multiplyScalar(f) },
     /** Удар в завесу: круги по шестигранникам. */
     ripple(p) { center(cs, v); const d = p.clone().sub(v), e = radial(cs, PI / 2, new THREE.Vector3()), u = radial(cs, PI, new THREE.Vector3()); at.value.set(-d.dot(e), d.dot(u)); hit.value = 1 },
     update(dt, t, s) { hit.value = Math.max(0, hit.value - dt * 1.4); if (Math.abs(s - s0) < 60) disc.rotation.y += dt * 2.2 * eq.material.uniforms.on.value } }

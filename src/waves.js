@@ -35,6 +35,8 @@ export class Waves {
   }
   start(n) {
     const G = this.G; this.done = n; this.list = [...this.set[n]]; this.ph = 'warn'; this.T = 2.1; this.lock(); G.audio.alarm()
+    // в биосекторе и криосекторе капсулы не выдерживают: одна лопается сама
+    if (n > 0 && (this.k === 6 || this.k === 7)) G.queue.push({ at: G.t + 1.5, f: () => this.G.sector === this.k && !this.G.player.dead && this.G.caps.auto() })
     const kinds = [...new Set(this.list)]; G.hud.card(`ВОЛНА ${n + 1} ИЗ ${this.total}`, kinds.map((t) => NAMES[t][0]).join(' · ')); const nw = kinds.find((t) => !this.seen.has(t)); for (const t of kinds) this.seen.add(t); if (nw) G.hud.toast(`<b>${NAMES[nw][0]}.</b> ${NAMES[nw][1]}`, 6)
   }
   /** Место для врага: впереди или по кругу, не в пробоине и не вплотную. */

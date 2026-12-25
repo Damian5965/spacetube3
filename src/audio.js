@@ -2,7 +2,7 @@
 // если сэмпл ещё не раскодирован, звучит простой синтез.
 import { A } from './assets.js'
 export class Audio {
-  constructor() { this.vol = +(localStorage.getItem('st7.vol') ?? 0.7); this.bpm = 100; this.intensity = 0; this.theme = 'amber'; this.calm = 0; this.ck = 0 }
+  constructor() { this.vol = +(localStorage.getItem('st8.vol') ?? 0.7); this.bpm = 100; this.intensity = 0; this.theme = 'amber'; this.calm = 0; this.ck = 0 }
   start() {
     if (this.c) { this.c.resume(); return } try { this.c = new (window.AudioContext || window.webkitAudioContext)() } catch { return } const c = this.c
     this.out = c.createGain(); this.out.gain.value = this.vol; const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; this.out.connect(comp).connect(c.destination)
@@ -30,7 +30,7 @@ export class Audio {
   hiss(k) { const c = this.c; if (!c) return; if (!this.hs) { const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = this.nb; n.loop = true; f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.7; g.gain.value = 0; n.connect(f).connect(g).connect(this.fxg); n.start(); this.hs = { f, g } } this.hs.g.gain.setTargetAtTime(k * 0.13, c.currentTime, 0.15); this.hs.f.frequency.setTargetAtTime(500 + k * 1500, c.currentTime, 0.2) }
   cut() { for (const e of this.live ?? []) { e.g.gain.setTargetAtTime(0, this.c.currentTime, 0.06); e.s.stop(this.c.currentTime + 0.4) } }
   pump(k, t = 0.25) { if (!this.mus) return; const g = this.mus.gain, T = this.c.currentTime; g.cancelScheduledValues(T); g.setTargetAtTime(this.mv * (1 - k), T, 0.01); g.setTargetAtTime(this.mv, T + 0.07, t) }
-  setVol(v) { this.vol = v; localStorage.setItem('st7.vol', v); if (this.out) for (const g of [this.out, this.master]) g.gain.setTargetAtTime(v, this.c.currentTime, 0.05) }
+  setVol(v) { this.vol = v; localStorage.setItem('st8.vol', v); if (this.out) for (const g of [this.out, this.master]) g.gain.setTargetAtTime(v, this.c.currentTime, 0.05) }
   duck(p) { if (this.mus) this.mus.gain.setTargetAtTime(p ? 0.12 : this.mv, this.c.currentTime, p ? 0.2 : 0.6) }
   tone(f0, f1, t, g, type = 'square', at = 0, dst) { const c = this.c; if (!c) return; const o = c.createOscillator(), a = c.createGain(), T = c.currentTime + at; o.type = type; o.frequency.setValueAtTime(f0, T); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), T + t); a.gain.setValueAtTime(0.0001, T); a.gain.linearRampToValueAtTime(g, T + 0.004); a.gain.exponentialRampToValueAtTime(0.0001, T + t); o.connect(a).connect(dst ?? this.fxg); o.start(T); o.stop(T + t + 0.02) }
   noise(t, g, f0, f1, q = 0.8, type = 'lowpass', at = 0, dst) { const c = this.c; if (!c) return; const n = c.createBufferSource(), a = c.createGain(), f = c.createBiquadFilter(), T = c.currentTime + at; n.buffer = this.nb; n.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, T); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), T + t); a.gain.setValueAtTime(g, T); a.gain.exponentialRampToValueAtTime(0.0001, T + t); n.connect(f).connect(a).connect(dst ?? this.fxg); n.start(T, Math.random()); n.stop(T + t + 0.02) }
@@ -42,6 +42,9 @@ export class Audio {
   hole(big) { if (this.sfx(big ? 'hole_open' : 'hole_shot', { vol: big ? 0.8 : 0.95 })) return this.pump(0.5, 0.7); this.tone(48, 150, 1.6, 0.4, 'sine'); this.tone(410, 60, 1.3, 0.12, 'sawtooth'); this.noise(big ? 2.2 : 0.8, 0.28, 300, 2400, 3, 'bandpass') }
   holeEnd() { if (this.sfx('hole_end')) return this.pump(0.7, 0.6); this.explode(1.3) }
   whale() { for (const [f, t] of [[92, 0], [61, 2.4]]) { this.tone(f, f * 0.62, 3.4, 0.16, 'sine', t); this.tone(f * 2.02, f * 1.3, 3, 0.05, 'triangle', t + 0.1) } }
+  /** Стекло капсулы: звонкий удар, хруст и шипение выходящей жидкости. */
+  glass() { if (this.any('block', 3, 0.85, 0.05, { rate: 0.5 }) && this.sfx('impact', { vol: 0.55, rate: 1.35 })) return; this.tone(1900, 620, 0.22, 0.12, 'triangle'); this.noise(0.3, 0.16, 8000, 2600, 1.4, 'highpass') }
+  splash(k = 1) { if (this.sfx('splash', { vol: 0.5 * k, rate: 0.95 + Math.random() * 0.15 })) { this.any('bubbles', 1, 0.22 * k, 0.08, { rate: 1 }); return } this.noise(0.5, 0.24 * k, 1800, 380, 0.9, 'lowpass'); this.tone(180, 70, 0.3, 0.12, 'sine') }
   gate() { this.any('zap', 4, 0.8); this.any('block', 3, 0.5, 0.05, { rate: 0.7 }) }
   clang() { this.any('land', 3, 0.9, 0.05, { rate: 1.3 }); this.any('block', 3, 0.35, 0.05, { rate: 0.6 }) }
   flame(wet) { if (this.any('flame', 2, 0.32, 0.08, { rate: wet ? 1.5 : 1 })) return; this.noise(0.9, 0.16, 700, 300, 0.8, 'lowpass'); this.noise(0.35, 0.09, 2600, 900, 1, 'bandpass') }
