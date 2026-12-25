@@ -5,7 +5,7 @@ import { shieldMesh } from './fx.js'; import { actor, refl } from './gfx.js'; im
 const v = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), Zp = new THREE.Vector3(0, 0, 1), Xp = new THREE.Vector3(1, 0, 0)
 const e = new THREE.Vector3(), n = new THREE.Vector3(), t = new THREE.Vector3(), O = {}
 /** Насколько тело выше пола, когда героиня сидит на скамье: иначе оно уходит в сиденье. */
-const SIT_H = 0.13
+const SIT_H = 0.175
 export const WEAPONS = [null,
   { name: 'Бластер', cost: 0, rate: 0.115, dmg: 13, col: 0xff8a1e }, { name: 'Плазма-дробь', cost: 7, rate: 0.62, dmg: 12, col: 0x35ffb0 }, { name: 'Ракеты', cost: 16, rate: 0.85, dmg: 95, col: 0xff4a2a },
   { name: 'Молния', cost: 2, rate: 0.085, dmg: 14, col: 0x5ab4ff, tip: 'Цепной разряд сам перескакивает на соседних врагов' }, { name: 'Рельсотрон', cost: 14, rate: 0.95, dmg: 190, col: 0x7affe0, tip: 'Луч пробивает всех врагов на линии' }, { name: 'Сингулярность', cost: 42, rate: 1.3, dmg: 170, col: 0xa060ff, tip: 'Карманная чёрная дыра затягивает врагов и схлопывается' }]
@@ -17,7 +17,7 @@ export class Player {
     this.mixer = new THREE.AnimationMixer(this.model); this.act = {}; for (const c of g.animations) { const a = this.mixer.clipAction(c); a.play(); a.setEffectiveWeight(0); this.act[c.name] = a } for (const k of ['roll', 'death', 'land', 'jumpStart', 'hit']) { this.act[k].setLoop(THREE.LoopOnce); this.act[k].clampWhenFinished = true }
     this.w = {}; this.shield = shieldMesh(); this.shield.position.y = 0.95; this.root.add(this.shield)
     this.bootL = new THREE.PointLight(0xffa040, 0, 5, 1.8); G.scene.add(this.bootL)
-    this.cam = { a: 0, dist: 3.05, shake: 0, fov: 74, roll: 0, kick: 0 }; this.camMode = localStorage.getItem('st8.cam') ?? 'magnet'; this.rest = {}; for (const k in this.B) this.rest[k] = this.B[k].position.clone()
+    this.cam = { a: 0, dist: 3.05, shake: 0, fov: 74, roll: 0, kick: 0 }; this.camMode = localStorage.getItem('st9.cam') ?? 'magnet'; this.rest = {}; for (const k in this.B) this.rest[k] = this.B[k].position.clone()
     this.clean = new Pose(Object.values(this.B)).save(); this.reset(4)
   }
   reset(s) { Object.assign(this, { s, a: 0, h: 0, fh: 0, vs: 0, vc: 0, vh: 0, ground: true, yaw: 0, pitch: -0.06, body: 0, roll: 0, hp: 100, dead: false, deadT: 0, iT: 1.5, dashT: 0, dashCd: 0, shT: 0, shOn: false, cd: 0, side: 0, aimW: 0, lastShot: 9, flip: 0, stepD: 0, hurtT: 0, fallHole: null, spaceT: 0, sgn: 1, safe: { s, a: 0 }, landT: 1, speed: 0, dance: false, dive: null, outT: 0, sit: null }); this.adr = Math.max(this.adr ?? 100, 68); this.energy = Math.max(this.energy ?? 60, 60); this.weapon ??= 1; this.own ??= new Set([1, 2, 3]); this.cam.a = 0; this.act.death.stop().play().setEffectiveWeight(0); this.place(); this.snap = true }
@@ -39,7 +39,7 @@ export class Player {
     const G = this.G, L = G.level, th = sectorAt(this.s).theme; this.iT -= dt; this.dashCd -= dt; this.cd -= dt; this.lastShot += dt; this.hurtT = Math.max(0, this.hurtT - dt * 2); this.landT += dt
     if (this.dead) { this.deadT += dt; I = { x: 0, y: 0, lx: 0, ly: 0, wheel: 0 } }
     if (this.outT > 0) return this.outTick(dt); if (this.dive?.ph === 'air') this.cd -= dt * 1.7; this.adr = Math.min(100, this.adr + dt * 3)
-    this.yaw = wrap(this.yaw + I.lx); this.pitch = clamp(this.pitch - I.ly, -1.15, 0.95); if (I.cam) { this.camMode = this.camMode === 'magnet' ? 'horizon' : 'magnet'; localStorage.setItem('st8.cam', this.camMode); G.hud.toast(this.camMode === 'magnet' ? 'Камера: вместе с героиней' : 'Камера: горизонт неподвижен') }
+    this.yaw = wrap(this.yaw + I.lx); this.pitch = clamp(this.pitch - I.ly, -1.15, 0.95); if (I.cam) { this.camMode = this.camMode === 'magnet' ? 'horizon' : 'magnet'; localStorage.setItem('st9.cam', this.camMode); G.hud.toast(this.camMode === 'magnet' ? 'Камера: вместе с героиней' : 'Камера: горизонт неподвижен') }
     if (I.weapon) { if (this.own.has(I.weapon)) this.weapon = I.weapon; else G.audio.empty() } if (I.wheel) { const O = [...this.own].sort(), i = O.indexOf(this.weapon); this.weapon = O[(i + (I.wheel > 0 ? 1 : O.length - 1)) % O.length] }
     if (this.sit && this.sitTick(dt, I)) return
     // --- движение относительно взгляда ---

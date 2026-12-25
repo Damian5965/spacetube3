@@ -60,6 +60,19 @@ let RG = null
 function rayGeo() { // скат: крылья сходят на нет, хвост тонкий
   if (RG) return RG; const g = new THREE.SphereGeometry(1, 40, 20), p = g.attributes.position; for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const w = Math.abs(x); p.setXYZ(i, x * 1.75, y * 0.3 * Math.pow(Math.max(0, 1 - w), 0.75) + y * 0.025, z * 0.95 - w * w * 0.75 + (z > 0.6 && w < 0.3 ? 0.12 : 0)) } g.computeVertexNormals(); return (RG = g)
 }
+let MB = 0
+/** Тело некроморфа из monster.glb: настоящая модель с анимацией, а не набор шаров. */
+export function beastBody(env, ice, H = 1.6, tint) {
+  const src = A.gltf.monster, o = SK.clone(src.scene)
+  if (!MB) { const b = new THREE.Box3().setFromObject(src.scene); MB = { h: b.getSize(V()).y || 1, y: b.min.y } }
+  o.scale.setScalar(H / MB.h); o.position.y = -MB.y * (H / MB.h)
+  const mats = []
+  o.traverse((x) => { if (!x.isMesh) return; x.frustumCulled = false; x.castShadow = true; x.material = x.material.clone(); x.material.envMap = env; x.material.envMapIntensity = 1.6; x.material.color.set(tint ?? (ice ? 0xbcd8ee : 0xa8d68e)).multiplyScalar(1.15); mats.push(x.material) })
+  const mx = new THREE.AnimationMixer(o), ac = {}
+  for (const c of src.animations) if (c.name === 'idle' || c.name === 'legsWalk' || c.name === 'legsRun') { const a = mx.clipAction(c); a.play(); a.setEffectiveWeight(c.name === 'idle' ? 1 : 0); ac[c.name] = a }
+  mx.setTime(Math.random() * 4)
+  return { o, mx, ac, mats }
+}
 const base3 = (G, e, env, color, em, emk, o = {}) => actor(new THREE.MeshStandardMaterial({ color, metalness: 0.75, roughness: 0.35, envMap: env, envMapIntensity: 1.5, emissive: em ?? 0, emissiveIntensity: emk ?? 1, ...o }), e.u, 0.9)
 
 export const foes3 = {
@@ -79,19 +92,11 @@ export const foes3 = {
       const m = new THREE.MeshStandardMaterial({ color: 0x2a2450, metalness: 0.7, roughness: 0.3, envMap: env, envMapIntensity: 1.6, emissive: 0xff8a30, emissiveIntensity: 1 }), ph = (this.u.ph = { value: rand(6) }); m.onBeforeCompile = (s) => { s.uniforms.uF = TIME; s.uniforms.uPh = ph; s.vertexShader = 'uniform float uF,uPh;varying vec3 vL;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvL=position;{float w=abs(position.x);transformed.y+=sin(uF*3.4+uPh-w*1.1)*w*w*.2;}'); s.fragmentShader = 'uniform float uF;varying vec3 vL;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', 'float vn=smoothstep(.05,.0,abs(fract(abs(vL.x)*3.2-vL.z*.9-uF*.35)-.5)-.02)*smoothstep(1.7,.2,abs(vL.x));totalEmissiveRadiance=emissive*vn*.55;') }; m._k = 'ray'; m.customProgramCacheKey = () => 'ray'; actor(m, this.u, 1.1); this.ball = new THREE.Group(); g.add(this.ball); mesh(rayGeo(), m, this.ball)
       const t = mesh(new THREE.ConeGeometry(0.05, 2.2, 6).rotateX(-PI / 2).translate(0, 0, -1.9), m, this.ball); t.castShadow = false; for (const x of [-0.24, 0.24]) { const e = mesh(new THREE.SphereGeometry(0.055, 10, 8), new THREE.MeshBasicMaterial({ color: C(0xffa040, 1.5) }), this.ball); e.position.set(x, 0.12, 0.72) }
     } else if (type === 'brute' || type === 'cryo') {
-      const ice = type === 'cryo', sp = (this._sp = new THREE.SphereGeometry(1, 18, 12))
-      const skin = base3(G, this, env, ice ? 0x4a6f86 : 0x2c441c, ice ? 0x14304a : 0x122508, ice ? 0.3 : 0.25, { metalness: ice ? 0.15 : 0.05, roughness: ice ? 0.45 : 0.85, envMapIntensity: 0.5, flatShading: true })
-      this.model = new THREE.Group(); g.add(this.model); const m = this.model
-      const body = mesh(sp, skin, m); body.scale.set(0.52, 0.5, 0.74); body.position.set(0, 0.82, 0)
-      const head = mesh(sp, skin, m); head.scale.set(0.33, 0.3, 0.36); head.position.set(0, 0.95, 0.72)
-      const jaw = mesh(new THREE.ConeGeometry(0.19, 0.42, 6).rotateX(PI / 2), skin, m); jaw.position.set(0, 0.74, 0.95); jaw.rotation.x = 0.24
-      this.jaw = jaw
-      this.legs3 = []; const seg = new THREE.CylinderGeometry(0.11, 0.075, 0.72, 6).translate(0, -0.36, 0)
-      for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const p = new THREE.Group(); p.position.set(x * 0.52, 0.66, z * 0.46); const l = mesh(seg, skin, p); l.rotation.z = -x * 0.34; m.add(p); this.legs3.push({ p, x, y0: p.rotation.x }) }
-      const spike = new THREE.ConeGeometry(0.1, 0.44, 5)
-      for (let i = 0; i < 4; i++) { const c = mesh(spike, skin, m); c.position.set(0, 1.16 - i * 0.04, 0.3 - i * 0.26); c.rotation.x = -0.5; c.scale.setScalar(1.25 - i * 0.16) }
-      if (ice) for (let i = 0; i < 6; i++) { const c = mesh(spike, new THREE.MeshBasicMaterial({ color: C(0x9fe8ff, 0.9) }), m); const an = i / 6 * PI * 2; c.position.set(Math.cos(an) * 0.45, 0.95 + Math.sin(an) * 0.2, -0.1 + Math.sin(an) * 0.3); c.scale.setScalar(0.6); c.rotation.set(Math.sin(an), an, Math.cos(an)); c.castShadow = false }
-      for (const sx of [-1, 1]) { const e = glow(ice ? 0x9ff4ff : 0xff7a2a, 1.9); e.position.set(sx * 0.13, 1.0, 0.99); g.add(e); if (sx < 0) this.eye = e }
+      const ice = type === 'cryo', bd = (this.bb = beastBody(env, ice, ice ? 1.95 : 1.8, ice ? 0xbcd8ee : 0xa8d68e))
+      for (const mt of bd.mats) actor(mt, this.u, 0.9)
+      this.model = new THREE.Group(); g.add(this.model); this.model.add(bd.o)
+      const eye = glow(ice ? 0x9ff4ff : 0xff8a2a, 1.5); eye.position.set(0, (ice ? 1.95 : 1.8) * 0.78, 0.2); g.add(eye); this.eye = eye
+      if (ice) { const sp = new THREE.ConeGeometry(0.07, 0.4, 5), hm = new THREE.MeshBasicMaterial({ color: C(0x9fe8ff, 0.8) }); for (let i = 0; i < 5; i++) { const a2 = i / 5 * PI * 2, c = new THREE.Mesh(sp, hm); c.position.set(Math.cos(a2) * 0.34, 1.1 + Math.sin(a2) * 0.3, Math.sin(a2) * 0.3); c.rotation.set(Math.sin(a2), a2, Math.cos(a2)); c.castShadow = false; g.add(c) } }
     } else if (type === 'echo') {
       const o = (this.model = SK.clone(A.gltf.hero.scene)); o.position.y = 0; o.traverse((x) => { if (!x.isMesh) return; x.frustumCulled = false; if (/vfx/i.test(x.material.name) || x.material.isMeshBasicMaterial) { x.visible = false; return } x.castShadow = true; x.material = base3(G, this, env, 0x0a0614, 0x7a2aff, 0.3, { metalness: 0.4, roughness: 0.3 }) }); g.add(o); this.mx = new THREE.AnimationMixer(o); this.ac = {}; this.mw = {}; for (const c of A.gltf.hero.animations) if (['idle', 'aim', 'jog', 'sprint', 'float', 'roll', 'dance'].includes(c.name)) { const a = this.mx.clipAction(c); a.play(); a.setEffectiveWeight(0); this.ac[c.name] = a } this.mzs = ['muzzleL', 'muzzleR'].map((n) => o.getObjectByName(n)); this.eye = glow(0x8a40ff, 1.6); this.eye.position.y = 1.1; g.add(this.eye)
     }
@@ -198,7 +203,7 @@ export const foes3 = {
       this.cd = rand(3.2, 4.6); this.lung = 0.5; G.audio.scream()
     } else this.cd = rand(1.2, 2)
   },
-  wiggle(dt, k) { this.step += dt * (2 + k); if (this.legs3) for (const L of this.legs3) { L.p.rotation.x = L.y0 + Math.sin(this.step * 2 + L.x * 1.7) * 0.45; L.p.rotation.z = -L.x * 0.22 } if (this.jaw) this.jaw.rotation.x = 0.24 + Math.max(0, Math.sin(this.step * 3)) * 0.3; if (this.model) this.model.position.y = Math.abs(Math.sin(this.step * 2)) * 0.05 },
+  wiggle(dt, k) { this.step += dt * (2 + k); if (this.legs3) for (const L of this.legs3) { L.p.rotation.x = L.y0 + Math.sin(this.step * 2 + L.x * 1.7) * 0.45; L.p.rotation.z = -L.x * 0.22 } if (this.bb) { const w = clamp(k / 6, 0, 1); this.bb.ac.idle.setEffectiveWeight(1 - w); this.bb.ac.legsWalk.setEffectiveWeight(w); this.bb.mx.update(dt * (0.8 + w * 1.2)); this.model.position.y = 0 } else if (this.jaw) this.jaw.rotation.x = 0.24 + Math.max(0, Math.sin(this.step * 3)) * 0.3; if (this.model) this.model.position.y = Math.abs(Math.sin(this.step * 2)) * 0.05 },
   t_brute(dt, ds, da, dist, arc) { this.beast(dt, ds, da, dist, arc, false) },
   t_cryo(dt, ds, da, dist, arc) { this.beast(dt, ds, da, dist, arc, true) },
   // --- щит щитоносца ---

@@ -1,7 +1,7 @@
 // Клавиатура + мышь. Если захват курсора недоступен, работает прицел «по курсору»; геймпад — тоже.
 export class Input {
   constructor(el) {
-    this.k = new Set(); this.hit = new Set(); this.dx = this.dy = 0; this.fire = this.alt = false; this.locked = false; this.el = el; this.sens = +(localStorage.getItem('st8.sens') ?? 1); this.cx = this.cy = 0; this.wheel = 0; this.free = false; this.active = false
+    this.k = new Set(); this.hit = new Set(); this.dx = this.dy = 0; this.fire = this.alt = false; this.locked = false; this.el = el; this.sens = +(localStorage.getItem('st9.sens') ?? 1); this.cx = this.cy = 0; this.wheel = 0; this.free = false; this.active = false
     addEventListener('keydown', (e) => { if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && this.active) e.preventDefault(); if (!e.repeat) this.hit.add(e.code); this.k.add(e.code) }); addEventListener('keyup', (e) => this.k.delete(e.code)); addEventListener('blur', () => { this.k.clear(); this.fire = this.alt = false })
     addEventListener('mousemove', (e) => { if (this.locked) { if (Math.abs(e.movementX) < 400) { this.dx += e.movementX; this.dy += e.movementY } } else { this.cx = (e.clientX / innerWidth) * 2 - 1; this.cy = (e.clientY / innerHeight) * 2 - 1 } })
     el.addEventListener('mousedown', (e) => { if (!this.active) return; if (!this.locked) this.lock(); if (e.button === 0) this.fire = true; if (e.button === 2) this.alt = true; if (e.button === 1 || e.button > 2) { e.preventDefault(); this.hit.add(e.button === 1 ? 'M1' : 'M4') } }); addEventListener('mouseup', (e) => { if (e.button === 0) this.fire = false; if (e.button === 2) this.alt = false })
