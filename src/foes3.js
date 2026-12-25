@@ -18,7 +18,7 @@ export const TYPES3 = {
   ray: { fly: 1, hp: 95, r: 1.05, h: 3.4, speed: 8.2, score: 210, dmg: 15 },
   // из капсул: заметно крепче местной мелочи, зато роняют аптечку
   brute: { hp: 145, r: 1.05, h: 1.15, speed: 4.7, score: 320, dmg: 19 },
-  cryo: { hp: 165, r: 1.1, h: 1.3, speed: 3.5, score: 340, dmg: 17 },
+  cryo: { hp: 165, r: 1.1, h: 1.3, speed: 4.4, score: 340, dmg: 17 },
 }
 /** Имя и подсказка: показываются, когда враг встречается впервые. */
 export const NAMES = {
@@ -26,7 +26,7 @@ export const NAMES = {
   trooper: ['Штурмовики', 'Выбей оружие из рук или бей в голову'], monster: ['Монстры', 'Быстрее, когда ты не смотришь'],
   shield: ['Щитоносцы', 'Щит держит пули. Бей по ногам, обходи сбоку или взрывай'], stalker: ['Невидимки', 'В тумане видны только красные глаза'], pyro: ['Огнемётчики', 'Держи дистанцию. Баллоны на спине взрываются'], phantom: ['Фантомы', 'Танцуют, исчезают и мечут диски'],
   jelly: ['Медузы', 'Бьют током вблизи. Большая распадается на двух малых'], bug: ['Жуки', 'Прыгают со стенки на стенку'], sniper: ['Снайперы', 'Луч замер, значит сейчас выстрел: рывок или щит'], cube: ['Осколки архива', 'Скачут по сетке, бьют рядами и раскалываются'], ray: ['Скаты', 'Пикируют вдоль трубы. Стреляй, когда идут навстречу'],
-  brute: ['Вылуп', 'Вылез из биокапсулы. Бьёт лапой вплотную и роняет аптечку'], cryo: ['Криотварь', 'Разморозился из капсулы. Держит дистанцию и бьёт льдом'], echo: ['Тени', 'Это твой силуэт'],
+  brute: ['Вылуп', 'Вылез из биоколбы. Бьёт лапой вплотную и роняет аптечку'], cryo: ['Криотварь', 'Разморозился из колбы. Набрасывается и бьёт ледяной лапой'], echo: ['Тени', 'Это твой силуэт'],
 }
 /** Броня и цвета гуманоидов. */
 export const SKIN = {
@@ -191,17 +191,14 @@ export const foes3 = {
     else { this.move(dt, 0, Math.sin(this.t * 1.4) * 1.2 * go, 5); this.wiggle(dt, 2.6) }
     this.face(Math.atan2(arc, ds), 7, dt)
     if (this.cd > 0 || off) return
-    if (dist < 2.9) { // удар лапой
-      this.cd = ice ? 1.7 : 1.4; P.hurt(T.dmg, this.pos)
-      G.audio.clang(); G.fx.spark(P.mid, ice ? 0x9fe8ff : 0xffa040, 8); this.wiggle(dt, 20)
-      if (ice) G.fx.burst(P.mid, 12, 0x9fe8ff, 3, 0.14, 0.5, 1.2)
-    } else if (ice && d < 26) { // льдины
-      this.cd = rand(2.4, 3.4); const p = this.muz(), e = this.lead(p, 15); G.audio.foe(); G.fx.flash(p, 0x8fd8ff, 8, 6)
-      for (let i = -1; i <= 1; i++) G.fx.shoot({ s: this.s, pos: p.clone(), vel: e.clone().applyAxisAngle(radial(this.s, this.a, v), i * 0.1).multiplyScalar(15), col: 0x9fe8ff, dmg: T.dmg * 0.55, foe: true, r: 0.22, life: 3, w: 1.6, len: 0.7 })
-      this.wiggle(dt, 12)
-    } else if (!ice && d < 22 && Math.random() < 0.6) { // рывок
-      this.cd = rand(3.2, 4.6); this.lung = 0.5; G.audio.scream()
-    } else this.cd = rand(1.2, 2)
+    if (dist < 3.1) { // удар лапой — твари из колб дерутся только вплотную, стрелять они не умеют
+      this.cd = ice ? 1.5 : 1.25; P.hurt(T.dmg, this.pos)
+      G.audio.clang(); G.fx.spark(P.mid, ice ? 0x9fe8ff : 0xffa040, 10); this.wiggle(dt, 20)
+      if (ice) G.fx.burst(P.mid, 14, 0x9fe8ff, 3, 0.14, 0.5, 1.2)
+      P.cam.shake = Math.max(P.cam.shake, 0.16)
+    } else { // рывок на игрока, чтобы достать когтями
+      this.cd = rand(1.6, 2.6); this.lung = 0.55; G.audio.scream(); this.wiggle(dt, 14)
+    }
   },
   wiggle(dt, k) { this.step += dt * (2 + k); if (this.legs3) for (const L of this.legs3) { L.p.rotation.x = L.y0 + Math.sin(this.step * 2 + L.x * 1.7) * 0.45; L.p.rotation.z = -L.x * 0.22 } if (this.bb) { const w = clamp(k / 6, 0, 1); this.bb.ac.idle.setEffectiveWeight(1 - w); this.bb.ac.legsWalk.setEffectiveWeight(w); this.bb.mx.update(dt * (0.8 + w * 1.2)); this.model.position.y = 0 } else if (this.jaw) this.jaw.rotation.x = 0.24 + Math.max(0, Math.sin(this.step * 3)) * 0.3; if (this.model) this.model.position.y = Math.abs(Math.sin(this.step * 2)) * 0.05 },
   t_brute(dt, ds, da, dist, arc) { this.beast(dt, ds, da, dist, arc, false) },

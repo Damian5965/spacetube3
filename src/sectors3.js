@@ -1,5 +1,6 @@
 // Отсеки третьей версии: «Турбина» (туман и вентиляторы), «Резервуар» (подводная галерея), «Архив» (чёрное стекло и световые шлюзы).
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { onWall } from './builder.js'; import { SECTORS, HOLES } from './level.js'
 import { R, ZONE, point, radial, center, tangent, surfaceQuat, wrap, rng, clamp, rand, damp } from './path.js'
 import { refl, shader, glowFn } from './gfx.js'
@@ -65,6 +66,26 @@ export const extra3 = {
     const prof = [[0, -1], [0.05, -0.97], [0.12, -0.8], [0.1, -0.62], [0.34, -0.42], [0.72, -0.12], [0.96, 0.22], [1, 0.5], [0.86, 0.76], [0.5, 0.94], [0, 1]].map(([a, y]) => new THREE.Vector2(a * 2.7, y * 13)), bg = new THREE.LatheGeometry(new THREE.SplineCurve(prof).getPoints(48), 26).rotateX(Math.PI / 2), fin = new THREE.Shape(); fin.moveTo(0, 0); fin.quadraticCurveTo(3.4, -1.6, 5.4, -5); fin.quadraticCurveTo(2, -3.8, 0, -3.4)
     const wm = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { T: { value: 0 } }, vertexShader: 'uniform float T;varying vec3 nn,vw,p0;varying float vD;void main(){vec3 p=position;p0=p;p.y*=.84;float z=p.z/13.;p.y+=sin(T*.9+z*2.2)*pow(max(0.,.5-z*.5),1.6)*3.;vec4 w=modelViewMatrix*vec4(p,1.);vD=-w.z;vw=normalize(-w.xyz);nn=normalize(normalMatrix*normal);gl_Position=projectionMatrix*w;}', fragmentShader: 'uniform float T;varying vec3 nn,vw,p0;varying float vD;void main(){float w=exp(-vD*.036),f=pow(max(0.,1.-abs(dot(normalize(nn),vw))),2.5);vec3 c=vec3(.006,.028,.038)+vec3(.05,.24,.28)*f+vec3(.03,.1,.1)*max(0.,nn.y);float z=p0.z*1.1,d=length(vec2(fract(z)-.5,(p0.y+.35+.25*sin(p0.z*.5))*2.2));c+=vec3(.25,.95,1.)*smoothstep(.3,.05,d)*step(-10.,p0.z)*step(p0.z,10.5)*(.35+.65*sin(T*1.6-p0.z*.6)*sin(T*1.6-p0.z*.6));float e=length(vec2(p0.z-10.2,p0.y-.1));c+=vec3(1.,.75,.35)*smoothstep(.34,.2,e)*1.2;gl_FragColor=vec4(mix(vec3(.004,.045,.06),c,w),1.);}' })
     const W = (this.whale = new THREE.Group()), fg = new THREE.ShapeGeometry(fin, 8).rotateX(-Math.PI / 2); W.add(new THREE.Mesh(bg, wm)); for (const o of [-1, 1]) { const f = new THREE.Mesh(fg, wm); f.scale.x = o; f.position.set(o * 1.9, -0.8, 5); W.add(f); const t = new THREE.Mesh(fg, wm); t.scale.set(o * 0.8, 1, 0.8); t.position.set(0, 0, -11.6); W.add(t) } W.traverse((o) => (o.frustumCulled = false)); g.add(W); this.whaleS = x.s0 - 60; this.seaMats = [deep.material, kelp.material, ...this.jelly.map((m) => m.material), this.motes.material, wm]
+    // стайка рыб: тело-конус и хвост, одна геометрия на всех, шевелятся в шейдере
+    const body = new THREE.ConeGeometry(0.16, 0.62, 7).rotateX(Math.PI / 2), tail = new THREE.ConeGeometry(0.15, 0.28, 4).rotateX(-Math.PI / 2).translate(0, 0, -0.42)
+    const fishMat = new THREE.MeshStandardMaterial({ color: 0x8fd8e8, metalness: 0.5, roughness: 0.35, emissive: 0x0d3b46, emissiveIntensity: 1.1 })
+    fishMat.onBeforeCompile = (sh) => {
+      sh.uniforms.uT = { value: 0 }; this.fishU = sh.uniforms.uT
+      sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          float ph = instanceMatrix[3].x * 0.31 + instanceMatrix[3].z * 0.17;
+        #else
+          float ph = 0.0;
+        #endif
+        transformed.x += sin(uT * 2.2 + ph) * 0.06 * (0.6 + position.z);
+        transformed.y += cos(uT * 1.7 + ph) * 0.04;`)
+    }
+    fishMat.customProgramCacheKey = () => 'fish8'
+    const fishG = mergeGeometries([body, tail], false), nf = 130, fish = new THREE.InstancedMesh(fishG, fishMat, nf)
+    for (let i = 0; i < nf; i++) { const fs = x.s0 + 4 + r() * 140, an = r() * 6.2832, rr = 8.5 + r() * 13, k = 0.55 + r() * 1.1
+      center(fs, v).addScaledVector(radial(fs, an, v2), rr); v.y += (r() - 0.5) * 6
+      m4.compose(v, q.setFromAxisAngle(v3.set(0, 1, 0), r() * 6.2832), v2.set(k, k, k)); fish.setMatrixAt(i, m4) }
+    fish.frustumCulled = false; g.add(fish); this.fish = fish
   },
   build_data(b, x) {
     const M = this.mats.data, r = rng(1010), box = new THREE.BoxGeometry(1, 1, 1); let n = 0
@@ -100,8 +121,8 @@ export const extra3 = {
   updateNew(dt, t, s, cam) {
     const fx = this.fx, X = sec('mist'), A = sec('aqua'), Q = sec('data')
     if (s > X.s0 - 60 && s < X.s1 + 10) { for (const f of this.fans) { f.ang = wrap(f.ang + f.w * dt * (1 + this.wind(s) * 0.4)); f.spin.rotation.z = -f.ang } const w = this.wind(s); if (w > 0.1) for (let i = 0; i < 3; i++) if (Math.random() < dt * 60 * w) { const z = s + rand(2, 18); center(z, v).addScaledVector(radial(z, rand(6.28), v2), rand(1, 5.6)); tangent(z, v3).multiplyScalar(-rand(14, 24)); if (Math.random() < 0.5) fx.streaks(v, 1, 0x9fc8d4, 20, v3.normalize(), 0.05, 0.5, 0.008, 0.8); else fx.smoke(v, v3, 0x5a7a84, 0.7, 1.2, 0.12, 2) } }
-    const on = s > A.s0 - 30 && s < A.s1 + 30; this.seaG.visible = on && !(s < A.s0 && (this.door(SECTORS.indexOf(A) - 1)?.open ?? 0) < 0.02) && !(s > A.s1); if (this.seaG.visible) {
-      for (const m of this.seaMats) m.uniforms.T.value = t; this.deep.position.copy(cam.position); this.motes.material.uniforms.c.value.copy(cam.position); this.whaleS += dt * 5.5; if (this.whaleS > A.s1 + 90) this.whaleS = A.s0 - 70; const z = this.whaleS, a = Math.PI / 2 + Math.sin(t * 0.09) * 0.7; center(z, v).addScaledVector(radial(z, a, v2), 17 + Math.sin(t * 0.13) * 4); this.whale.position.copy(v); tangent(z, v3); this.whale.lookAt(v3.add(v)); if (Math.abs(z - s) < 26 && !this.sang) { this.sang = true; this.audio.whale?.() } if (z < A.s0 - 50) this.sang = false }
+    const on = s > A.s0 - 8 && s < A.s1 + 8; this.seaG.visible = on; if (on) {
+      for (const m of this.seaMats) m.uniforms.T.value = t; if (this.fishU) this.fishU.value = t; this.deep.position.copy(cam.position); this.motes.material.uniforms.c.value.copy(cam.position); this.whaleS += dt * 5.5; if (this.whaleS > A.s1 + 90) this.whaleS = A.s0 - 70; const z = this.whaleS, a = Math.PI / 2 + Math.sin(t * 0.09) * 0.7; center(z, v).addScaledVector(radial(z, a, v2), 17 + Math.sin(t * 0.13) * 4); this.whale.position.copy(v); tangent(z, v3); this.whale.lookAt(v3.add(v)); if (Math.abs(z - s) < 26 && !this.sang) { this.sang = true; this.audio.whale?.() } if (z < A.s0 - 50) this.sang = false }
     if (this.cubes.visible && s > Q.s0 - 30) { this.cubeD.forEach((c, i) => { const k = clamp(Math.sin(t * 0.5 + (c.s % 7)) * 1.6 + 0.4, 0, 1), e = k * k * (3 - 2 * k), rr = 1.6 + Math.sin(t * 0.8 + c.o) * 0.35; center(c.s, v).addScaledVector(v2.copy(c.d).multiplyScalar(rr).lerp(c.g, e), 1); q.setFromAxisAngle(c.d, (1 - e) * (t * 0.7 + c.o)); this.cubes.setMatrixAt(i, m4.compose(v, q, v2.setScalar(c.k + (0.34 - c.k) * e))) }); this.cubes.instanceMatrix.needsUpdate = true }
     if (s > Q.s0 - 40) for (const g of this.gates) { g.ang = wrap(g.ang + g.w * dt); g.u.ang.value = g.ang; g.u.hit.value *= 1 - damp(5, dt) }
   },

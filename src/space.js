@@ -84,7 +84,8 @@ void main(){vec2 px=vec2(1./2048.);vec3 c=vec3(0.);for(int i=0;i<4;i++){vec4 s=S
   }
   /** kind: 'day' | 'night' | 'off' — что видно за стеклом. */
   /** Светило ставится прямо напротив скамьи тихой палубы; в закрытых отсеках космос виден только оттуда. */
-  setMode(kind, k) { this.dv = null; if (kind === 'off' && DECK_VIEW[k]) kind = DECK_VIEW[k]; if (k != null && kind !== 'off') { const s = SECTORS[k].s0 + 11; this.dv = radial(s, (SIDE[k] ?? 1) * 2.12, new THREE.Vector3()).addScaledVector((this.dt = tangent(s, new THREE.Vector3())), 0.12) } this.kind = kind; this.root.visible = kind !== 'off'; this.rocks.visible = kind !== 'off'; this.planet.visible = kind === 'day'; this.earth.visible = kind === 'night'; this.bh.visible = kind === 'hole'; this.neb.visible = kind === 'nebula'
+  /** 'sea' — в «Резервуаре» за стеклом вода, а не космос: звёздное небо там выключено совсем. */
+  setMode(kind, k) { this.dv = null; if (kind === 'off' && DECK_VIEW[k]) kind = DECK_VIEW[k]; const space = kind !== 'off' && kind !== 'sea'; if (k != null && space) { const s = SECTORS[k].s0 + 11; this.dv = radial(s, (SIDE[k] ?? 1) * 2.12, new THREE.Vector3()).addScaledVector((this.dt = tangent(s, new THREE.Vector3())), 0.12) } this.kind = kind; this.root.visible = space; this.rocks.visible = space; this.planet.visible = kind === 'day'; this.earth.visible = kind === 'night'; this.bh.visible = kind === 'hole'; this.neb.visible = kind === 'nebula'
     if (kind === 'nebula' && k != null) this.neb.material.color.setRGB(...(NEB[SECTORS[k].theme] ?? [1, 1, 1])) }
   update(dt, cam, s) {
     this.root.position.copy(cam.position)

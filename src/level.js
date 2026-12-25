@@ -22,7 +22,7 @@ const OLD = [
 // Новые отсеки третьей версии; координаты внутри них считаются от начала отсека.
 const FRESH = {
   forge: { id: 'mist', name: 'Турбина', sub: 'вентиляционная шахта, видимость ноль', theme: 'mist', space: 'off', pylons: [[44, 130], [84, -70], [116, 180]], bpm: 84 },
-  bio: { id: 'aqua', name: 'Резервуар', sub: 'четыре миллиона тонн воды за стеклом', theme: 'aqua', space: 'off', pylons: [[46, -90], [88, 120], [122, 180]], bpm: 90 },
+  bio: { id: 'aqua', name: 'Резервуар', sub: 'четыре миллиона тонн воды за стеклом', theme: 'aqua', space: 'sea', pylons: [[46, -90], [88, 120], [122, 180]], bpm: 90 },
   core: { id: 'data', name: 'Архив', sub: 'здесь хранится память станции', theme: 'data', space: 'off', pylons: [[42, 180], [82, 60], [124, -120]], bpm: 124 },
 }
 export const SECTORS = OLD.flatMap((x) => { const s0 = S3(x.s0), y = { ...x, s0, s1: s0 + x.s1 - x.s0, pylons: x.pylons.map(([s, a]) => [S3(s), a]) }, f = FRESH[x.id]; return f ? [{ ...f, s0: s0 - NEW, s1: s0, pylons: f.pylons.map(([s, a]) => [s0 - NEW + s, a]) }, y] : [y] })

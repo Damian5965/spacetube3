@@ -2,7 +2,7 @@
 // если сэмпл ещё не раскодирован, звучит простой синтез.
 import { A } from './assets.js'
 export class Audio {
-  constructor() { this.vol = +(localStorage.getItem('st9.vol') ?? 0.7); this.bpm = 100; this.intensity = 0; this.theme = 'amber'; this.calm = 0; this.ck = 0 }
+  constructor() { this.vol = +(localStorage.getItem('st10.vol') ?? 0.7); this.bpm = 100; this.intensity = 0; this.theme = 'amber'; this.calm = 0; this.ck = 0 }
   start() {
     if (this.c) { this.c.resume(); return } try { this.c = new (window.AudioContext || window.webkitAudioContext)() } catch { return } const c = this.c
     this.out = c.createGain(); this.out.gain.value = this.vol; const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; this.out.connect(comp).connect(c.destination)
@@ -30,7 +30,7 @@ export class Audio {
   hiss(k) { const c = this.c; if (!c) return; if (!this.hs) { const n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = this.nb; n.loop = true; f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 0.7; g.gain.value = 0; n.connect(f).connect(g).connect(this.fxg); n.start(); this.hs = { f, g } } this.hs.g.gain.setTargetAtTime(k * 0.13, c.currentTime, 0.15); this.hs.f.frequency.setTargetAtTime(500 + k * 1500, c.currentTime, 0.2) }
   cut() { for (const e of this.live ?? []) { e.g.gain.setTargetAtTime(0, this.c.currentTime, 0.06); e.s.stop(this.c.currentTime + 0.4) } }
   pump(k, t = 0.25) { if (!this.mus) return; const g = this.mus.gain, T = this.c.currentTime; g.cancelScheduledValues(T); g.setTargetAtTime(this.mv * (1 - k), T, 0.01); g.setTargetAtTime(this.mv, T + 0.07, t) }
-  setVol(v) { this.vol = v; localStorage.setItem('st9.vol', v); if (this.out) for (const g of [this.out, this.master]) g.gain.setTargetAtTime(v, this.c.currentTime, 0.05) }
+  setVol(v) { this.vol = v; localStorage.setItem('st10.vol', v); if (this.out) for (const g of [this.out, this.master]) g.gain.setTargetAtTime(v, this.c.currentTime, 0.05) }
   duck(p) { if (this.mus) this.mus.gain.setTargetAtTime(p ? 0.12 : this.mv, this.c.currentTime, p ? 0.2 : 0.6) }
   tone(f0, f1, t, g, type = 'square', at = 0, dst) { const c = this.c; if (!c) return; const o = c.createOscillator(), a = c.createGain(), T = c.currentTime + at; o.type = type; o.frequency.setValueAtTime(f0, T); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), T + t); a.gain.setValueAtTime(0.0001, T); a.gain.linearRampToValueAtTime(g, T + 0.004); a.gain.exponentialRampToValueAtTime(0.0001, T + t); o.connect(a).connect(dst ?? this.fxg); o.start(T); o.stop(T + t + 0.02) }
   noise(t, g, f0, f1, q = 0.8, type = 'lowpass', at = 0, dst) { const c = this.c; if (!c) return; const n = c.createBufferSource(), a = c.createGain(), f = c.createBiquadFilter(), T = c.currentTime + at; n.buffer = this.nb; n.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, T); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), T + t); a.gain.setValueAtTime(g, T); a.gain.exponentialRampToValueAtTime(0.0001, T + t); n.connect(f).connect(a).connect(dst ?? this.fxg); n.start(T, Math.random()); n.stop(T + t + 0.02) }

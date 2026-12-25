@@ -23,10 +23,16 @@ export function deck(L, i, x) {
     for (let z = 5; z < 17; z += 2) for (const a of [a0, a1]) put(M.metal, a, 0.12, z + 1, 0.52, 0.3, 2.02)
     for (const z of [9, 13]) b.ring(M.dark, s0 + z, [[-0.05, 6.12], [-0.05, 5.9], [0.05, 5.9], [0.05, 6.12]], 24, 1, a0, a1); b.flush()
   }
-  // --- скамья лицом к окну ---
-  const ba = side * 0.42, bs = 11, bench = { s: s0 + bs, a: ba, yaw: side * PI / 2 }
-  put(M.metal, ba, 0.44, bs, 0.62, 0.09, 2.9); put(M.dark, ba, 0.2, bs - 1.1, 0.5, 0.42, 0.12); put(M.dark, ba, 0.2, bs + 1.1, 0.5, 0.42, 0.12); put(soft, ba, 0.385, bs, 0.5, 0.02, 2.7)
-  for (const z of [-0.72, 0.72]) put(M.dark, ba, 0.51, bs + z, 0.54, 0.07, 1.36); put(M.metal, ba - side * 0.058, 0.8, bs, 0.07, 0.3, 2.9)
+  // --- скамья лицом к окну: сиденье-доска вдоль трубы, спинка со стороны пола ---
+  const ba = side * 0.42, bs = 11, bench = { s: s0 + bs, a: ba, yaw: side * PI / 2 }, SEAT = 0.5
+  const front = ba + side * 0.3, back = ba - side * 0.36
+  put(M.metal, ba, SEAT - 0.05, bs, 0.09, 0.6, 2.9) // доска сиденья: 9 см толщиной, 60 см глубиной
+  put(M.dark, ba, SEAT + 0.02, bs, 0.07, 0.54, 2.72) // подушка
+  for (const z of [-1.1, 1.1]) put(M.dark, ba, 0.22, bs + z, 0.42, 0.09, 0.09) // ножки
+  put(M.dark, ba, 0.06, bs, 0.1, 0.52, 2.5) // рама под доской
+  put(M.metal, back, SEAT + 0.24, bs, 0.46, 0.08, 2.9) // спинка
+  put(soft, back, SEAT + 0.48, bs, 0.03, 0.06, 2.86) // светящаяся кромка спинки
+  put(soft, front, SEAT - 0.035, bs, 0.03, 0.05, 2.86) // и подсветка под передним краем сиденья
   // --- кадки с травой и огоньки ---
   const leaf = new THREE.ConeGeometry(0.05, 1, 4).translate(0, 0.5, 0), LM = L.mats.bio.leaf, L2 = L.mats.bio.leaf2 ?? LM
   for (const [z, a] of [[bs - 2.35, ba], [bs + 2.35, ba], [4.2, -side * 0.75], [17.8, -side * 0.55]]) {

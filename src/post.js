@@ -16,7 +16,8 @@ export class Post {
   constructor(renderer, scene, camera) {
     Object.assign(this, { renderer, scene, camera, ssr: true, blur: true }); const hf = { type: THREE.HalfFloatType }
     this.main = new THREE.WebGLRenderTarget(4, 4, { ...hf, samples: 4, depthTexture: new THREE.DepthTexture(4, 4) }); this.half = new THREE.WebGLRenderTarget(4, 4, { ...hf, depthBuffer: false }); this.comp = new THREE.WebGLRenderTarget(4, 4, { ...hf, depthBuffer: false }); this.vrt = new THREE.WebGLRenderTarget(4, 4, { ...hf, depthBuffer: false })
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.2, 0.55, 1.1); this.q = new FullScreenQuad(); const D = this.main.depthTexture, iP = { value: camera.projectionMatrixInverse }, P = { value: camera.projectionMatrix }, T = (this.T = { value: 0 }), px = (this.px = { value: new THREE.Vector2() })
+    // свечение считаем в чуть уменьшенном разрешении: размытие и так мягкое, а пиксельная нагрузка меньше почти вдвое
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.22, 0.34, 1.05); this.q = new FullScreenQuad(); const D = this.main.depthTexture, iP = { value: camera.projectionMatrixInverse }, P = { value: camera.projectionMatrix }, T = (this.T = { value: 0 }), px = (this.px = { value: new THREE.Vector2() })
     this.mS = mat({ tC: { value: this.main.texture }, tD: { value: D }, iP, P, T, px }, `uniform sampler2D tC;uniform mat4 P;uniform float T;uniform vec2 px;varying vec2 u;${POS}
 float lum(vec3 c){return dot(min(c,vec3(2.)),vec3(.3,.6,.1));}
 void main(){float z=texture2D(tD,u).r;if(z>=.99999){gl_FragColor=vec4(0.,0.,0.,1.);return;}
@@ -66,7 +67,7 @@ void main(){vec2 q=u,d=u-.5;float dark=0.;vec3 rim=vec3(0.);
  c*=1.-rr*(.85+sp*.3);c=mix(c,vec3(.75,.04,.02),clamp(rr*2.2*(hurt*.9+low*(.35+.15*sin(T*5.))),0.,.8));c+=(hh(u*vec2(1920.,1080.)+fract(T)*61.)-.5)*.026*(1.-l*.6);if(frost>0.){float e=max(abs(d.x),abs(d.y))*2.,n=fb(u*vec2(asp,1.)*9.)+.5*fb(u*vec2(asp,1.)*31.);c=mix(c,vec3(.62,.8,.92)*(.5+n*.5),smoothstep(1.35-frost*.9,1.6-frost*.7,e+n*.55)*.8);}c*=1.-fade;if(abs(d.y)>.5-bars)c=vec3(0.);gl_FragColor=vec4(c,1.);}`)
     this.vpM = new THREE.Matrix4(); this.prev = new THREE.Matrix4(); this.first = true
   }
-  setSize(w, h, samples) { if (this.main.samples !== samples) { this.main.dispose(); this.main.samples = samples } this.main.setSize(w, h); this.comp.setSize(w, h); this.half.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); this.vrt.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); this.bloom.setSize(w, h); this.px.value.set(1 / w, 1 / h); this.mF.uniforms.asp.value = w / h; this.first = true }
+  setSize(w, h, samples) { if (this.main.samples !== samples) { this.main.dispose(); this.main.samples = samples } this.main.setSize(w, h); this.comp.setSize(w, h); this.half.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); this.vrt.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); this.bloom.setSize(Math.ceil(w * 0.58), Math.ceil(h * 0.58)); this.px.value.set(1 / w, 1 / h); this.mF.uniforms.asp.value = w / h; this.first = true }
   pass(m, rt) { this.q.material = m; this.renderer.setRenderTarget(rt); this.q.render(this.renderer) }
   render(dt) {
     const R = this.renderer, F = this.mF.uniforms, C = this.camera; R.setRenderTarget(this.main); R.clear(); R.render(this.scene, C)
